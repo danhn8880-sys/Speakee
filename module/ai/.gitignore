@@ -1,0 +1,30 @@
+.cache/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+*.log
+test_output.wav
+test_audio.wav
+
+# UV cache and virtual environments
+.venv/
+venv/
+.uv/
+uv.lock
+
+# Isolated model venvs
+pronunciation/.venv/
+stt/.venv/
+tts/.venv/
+
+# Model caches (isolated per model)
+.cache/pronunciation/
+.cache/stt/
+.cache/tts/

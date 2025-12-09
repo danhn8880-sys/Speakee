@@ -1,0 +1,248 @@
+name: english-ai
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: english-ai-api:latest
+    pull_policy: build
+    container_name: english-ai-api
+    ports:
+      - "5055:3000"
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://redis:6379/0
+      - MINIO_ENDPOINT=minio:9000
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - english-ai-network
+    depends_on:
+      - redis
+      - postgres
+      - minio
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: english-ai-worker:latest
+    pull_policy: build
+    container_name: english-ai-worker
+    command: /opt/venv/bin/celery -A module.worker.tasks worker --loglevel=info
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://redis:6379/0
+      - MINIO_ENDPOINT=minio:9000
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - english-ai-network
+    depends_on:
+      - redis
+      - postgres
+      - minio
+    restart: unless-stopped
+      
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_PRODUCTION=true
+    image: english-ai-web:latest
+    pull_policy: build
+    container_name: english-ai-web
+    ports:
+      - "3030:80"
+    env_file:
+      - frontend/.env
+    networks:
+      - english-ai-network
+    restart: unless-stopped
+    
+  postgres:
+    image: postgres:16-alpine
+    container_name: ai-english-db
+    restart: unless-stopped
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - ./data/postgre:/var/lib/postgresql/data
+    networks:
+      - english-ai-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+  pronunciation:
+    build:
+      context: ./module/ai/pronunciation
+      dockerfile: Dockerfile
+    image: english-ai-pronunciation:latest
+    pull_policy: build
+    container_name: ai-pronunciation
+    ports:
+      - "8001:8001"
+    env_file:
+      - module/ai/pronunciation/.env
+    environment:
+      - PYTHONPATH=/app
+      - TRANSFORMERS_CACHE=/app/.cache/pronunciation
+      - HF_HOME=/app/.cache/pronunciation
+      - DEVICE=cuda
+      - STT_API_URL=http://ai-stt:8002
+      - TTS_API_URL=http://ai-tts:8003
+    volumes:
+      - ./module/ai/pronunciation/audio:/app/audio
+      - ~/.cache/huggingface:/app/.cache/huggingface
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 6G
+        reservations:
+          memory: 3G
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    runtime: nvidia
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8001/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - english-ai-network
+
+  stt:
+    build:
+      context: ./module/ai/stt
+      dockerfile: Dockerfile
+    image: english-ai-stt:latest
+    pull_policy: build
+    container_name: ai-stt
+    ports:
+      - "8002:8002"
+    env_file:
+      - module/ai/stt/.env
+    environment:
+      - PYTHONPATH=/app
+      - TRANSFORMERS_CACHE=/app/.cache/stt
+      - HF_HOME=/app/.cache/stt
+      - DEVICE=cuda
+    volumes:
+      - ~/.cache/huggingface:/app/.cache/huggingface
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 2G
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    runtime: nvidia
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8002/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - english-ai-network
+
+  tts:
+    build:
+      context: ./module/ai/tts/chatterbox
+      dockerfile: Dockerfile
+    image: english-ai-tts:latest
+    pull_policy: build
+    container_name: ai-tts
+    ports:
+      - "8003:8003"
+    environment:
+      - PYTHONPATH=/app
+      - TRANSFORMERS_CACHE=/app/.cache/huggingface
+      - HF_HOME=/app/.cache/huggingface
+      - DEVICE=cuda
+    volumes:
+      - ~/.cache/huggingface:/app/.cache/huggingface
+      - ./module/ai/tts/chatterbox/audio:/app/audio
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 2G
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    runtime: nvidia
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8003/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - english-ai-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: ai-english-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./data/redis:/data
+    command: redis-server --appendonly yes
+    networks:
+      - english-ai-network
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    container_name: ai-english-minio
+    ports:
+      - "9010:9000"
+      - "9011:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    volumes:
+      - ./data/minio:/data
+      - ./scripts/minio-entrypoint.sh:/usr/bin/minio-entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/usr/bin/minio-entrypoint.sh"]
+    networks:
+      - english-ai-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  english-ai-network:
+    driver: bridge
+
+
+

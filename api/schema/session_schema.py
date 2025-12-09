@@ -1,0 +1,82 @@
+from datetime import datetime
+from typing import Optional, List
+
+from pydantic import BaseModel
+
+
+class UpdateSessionRequest(BaseModel):
+    end_time: datetime
+
+
+class SessionResponse(BaseModel):
+    id: int
+    scenario_id: int
+    start_time: Optional[datetime]
+    end_time: Optional[datetime]
+    last_active: Optional[datetime] = None
+
+
+class SessionRequest(BaseModel):
+    scenario_id: int
+    start_time: Optional[datetime]
+    end_time: Optional[datetime]
+
+
+class SessionResumeInfo(BaseModel):
+    """Info about a resumable session"""
+
+    session_id: int
+    scenario_id: int
+    last_active: datetime
+    can_resume: bool
+
+
+class ChatHistoryItem(BaseModel):
+    """Một message trong lịch sử hội thoại"""
+
+    role: str  # 'ai' hoặc 'user'
+    content: str
+    audio_url: Optional[str] = None
+
+
+class SessionInitResponse(BaseModel):
+    """Response for session init endpoint"""
+
+    status: str  # 'resumed', 'new', 'prompt_resume'
+    session_id: Optional[int] = None
+    message: str
+    resume_info: Optional[SessionResumeInfo] = None
+    history: Optional[List[ChatHistoryItem]] = None  # Lịch sử hội thoại khi resume
+
+
+from module.schema.feedback import (
+    PronunciationFeedback,
+    FluencyFeedback,
+    AccuracyFeedback,
+)
+
+
+class SentenceDetail(BaseModel):
+    id: int
+    user_content: Optional[str]
+    ai_content: Optional[str]
+    user_audio_url: Optional[str]
+    ai_audio_url: Optional[str]
+    pronunciation_feedback: Optional[PronunciationFeedback]
+    fluency_feedback: Optional[FluencyFeedback]
+    accuracy_feedback: Optional[AccuracyFeedback]
+
+
+class SessionFeedbackResponse(BaseModel):
+    session_id: int
+    scenario_id: int
+    start_time: datetime
+    end_time: Optional[datetime]
+
+    # Aggregated scores
+    overall_score: float = 0
+    fluency_score: float = 0
+    pronunciation_score: float = 0
+    accuracy_score: float = 0
+
+    sentences: List[SentenceDetail]

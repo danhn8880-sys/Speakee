@@ -1,0 +1,117 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv
+.venv/
+**/.venv/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Testing
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+logs/
+app.log
+
+# Environment
+.env
+.env.local
+.env.*.local
+data/postgre
+# Git
+.git/
+.gitignore
+.gitattributes
+logs
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+frontend/
+# Documentation
+docs/
+*.md
+!README.md
+
+# Data (don't copy large data files)
+
+data
+*.db
+*.sqlite
+
+# Cache (will be mounted as volume)
+.cache/
+~/.cache/
+
+# Frontend (not needed in API container)
+frontend/
+node_modules/
+
+# Module AI services (not needed in API container)
+module/ai
+
+# Temporary files
+*.tmp
+*.temp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+test/
+audio/
+to.wav
+
+# Build artifacts
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Large model files (nếu có)
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+models/
+
+# Scripts (không cần trong container, nhưng cần extract_deps.py cho build và docker-entrypoint.sh cho runtime)
+scripts/*
+!scripts/extract_deps.py
+!scripts/docker-entrypoint.sh
