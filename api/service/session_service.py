@@ -3,25 +3,20 @@
 """
 
 from datetime import datetime
+
 from fastapi import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
-from api.schema.session_schema import (
-    SessionRequest,
-    SessionResponse,
-    UpdateSessionRequest,
-    SessionInitResponse,
-    SessionResumeInfo,
-    ChatHistoryItem,
-)
-from api.schema.api_response_schema import MessageResponse
 
-from module.database.postgre.repository import (
-    session_repository,
-    user_repository,
-    Session,
-    scenario_repository,
-    sentence_repository,
-)
+from api.schema.api_response_schema import MessageResponse
+from api.schema.session_schema import (ChatHistoryItem, ScenarioInfo,
+                                       SessionInitResponse, SessionRequest,
+                                       SessionResponse, SessionResumeInfo,
+                                       SessionWithDetailsResponse,
+                                       UpdateSessionRequest)
+from module.database.postgre.repository import (Session, scenario_repository,
+                                                sentence_repository,
+                                                session_repository,
+                                                user_repository)
 
 
 def init_session(scenario_id: int, auth_id: int) -> SessionInitResponse:
@@ -167,15 +162,121 @@ def get_all_sessions(auth_id: int):
             return MessageResponse(
                 status_code=404, is_successful=False, data="User not found"
             )
-        data = session_repository.get_all_sessions(user_id)
-        if not data:
+        sessions_data = session_repository.get_all_sessions(user_id)
+        if not sessions_data:
             return MessageResponse(
                 status_code=404, is_successful=False, data="Not found any sessions"
             )
 
-        sessions = [SessionResponse.model_validate(row.__dict__) for row in data]
+        detailed_sessions = []
+        for session in sessions_data:
+            # Get scenario details
+            scenario = scenario_repository.get_scenario(session.scenario_id)
+            scenario_info = None
+            if scenario:
+                scenario_info = ScenarioInfo(
+                    id=scenario.id,
+                    title=scenario.title,
+                    img_url=scenario.img_url,
+                    ai_role=scenario.ai_role,
+                    user_role=scenario.user_role,
+                )
+
+            # Calculate overall score from sentences
+            overall_score = None
+            sentences = sentence_repository.get_sentences_by_session(session.id)
+            if sentences:
+                total_fluency = 0
+                count_fluency = 0
+                total_pronunciation = 0
+                count_pronunciation = 0
+                total_accuracy = 0
+                count_accuracy = 0
+
+                for s in sentences:
+                    p_feedback = s.pronunciation_feedback
+                    f_feedback = s.fluency_feedback
+                    a_feedback = s.accuracy_feedback
+
+                    # Aggregate pronunciation scores
+                    if (
+                        p_feedback
+                        and hasattr(p_feedback, "score")
+                        and p_feedback.score is not None
+                    ):
+                        total_pronunciation += p_feedback.score
+                        count_pronunciation += 1
+                    elif (
+                        p_feedback
+                        and isinstance(p_feedback, dict)
+                        and "score" in p_feedback
+                    ):
+                        total_pronunciation += p_feedback["score"]
+                        count_pronunciation += 1
+
+                    # Aggregate fluency scores
+                    if (
+                        f_feedback
+                        and hasattr(f_feedback, "score")
+                        and f_feedback.score is not None
+                    ):
+                        total_fluency += f_feedback.score
+                        count_fluency += 1
+                    elif (
+                        f_feedback
+                        and isinstance(f_feedback, dict)
+                        and "score" in f_feedback
+                    ):
+                        total_fluency += f_feedback["score"]
+                        count_fluency += 1
+
+                    # Aggregate accuracy scores
+                    if (
+                        a_feedback
+                        and hasattr(a_feedback, "score")
+                        and a_feedback.score is not None
+                    ):
+                        total_accuracy += a_feedback.score
+                        count_accuracy += 1
+                    elif (
+                        a_feedback
+                        and isinstance(a_feedback, dict)
+                        and "score" in a_feedback
+                    ):
+                        total_accuracy += a_feedback["score"]
+                        count_accuracy += 1
+
+                # Calculate averages
+                avg_fluency = total_fluency / count_fluency if count_fluency > 0 else 0
+                avg_pronunciation = (
+                    total_pronunciation / count_pronunciation
+                    if count_pronunciation > 0
+                    else 0
+                )
+                avg_accuracy = (
+                    total_accuracy / count_accuracy if count_accuracy > 0 else 0
+                )
+
+                if avg_fluency or avg_pronunciation or avg_accuracy:
+                    overall_score = round(
+                        (avg_fluency + avg_pronunciation + avg_accuracy) / 3, 1
+                    )
+
+            detailed_session = SessionWithDetailsResponse(
+                id=session.id,
+                scenario_id=session.scenario_id,
+                start_time=session.start_time,
+                end_time=session.end_time,
+                last_active=session.last_active,
+                scenario=scenario_info,
+                overall_score=overall_score,
+            )
+            detailed_sessions.append(detailed_session)
+
         return MessageResponse(
-            status_code=200, is_successful=True, data=[s.model_dump() for s in sessions]
+            status_code=200,
+            is_successful=True,
+            data=[s.model_dump() for s in detailed_sessions],
         )
     except SQLAlchemyError:
         raise HTTPException(status_code=500, detail="Database error")
@@ -332,7 +433,8 @@ def get_session_feedback(id: int, auth_id: int):
         total_accuracy = 0
         count_accuracy = 0
 
-        from api.schema.session_schema import SentenceDetail, SessionFeedbackResponse
+        from api.schema.session_schema import (SentenceDetail,
+                                               SessionFeedbackResponse)
 
         for s in sentences:
             # Map feedback to Pydantic models (JSONB dicts form DB)

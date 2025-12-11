@@ -80,3 +80,29 @@ class SessionFeedbackResponse(BaseModel):
     accuracy_score: float = 0
 
     sentences: List[SentenceDetail]
+
+
+class ScenarioInfo(BaseModel):
+    """Scenario information for session details"""
+
+    id: int
+    title: str
+    img_url: Optional[str] = None
+    ai_role: str
+    user_role: str
+
+
+class SessionWithDetailsResponse(BaseModel):
+    """Session response with scenario details and overall score"""
+
+    id: int
+    scenario_id: int
+    start_time: Optional[datetime]
+    end_time: Optional[datetime]
+    last_active: Optional[datetime] = None
+
+    # Scenario details
+    scenario: Optional[ScenarioInfo] = None
+
+    # Overall score (calculated from feedback)
+    overall_score: Optional[float] = None

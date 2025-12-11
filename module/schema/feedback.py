@@ -7,6 +7,7 @@ class PronunciationFeedback(BaseModel):
     status: str  # "perfect" hoặc "error"
     message: str
     errors: Dict[str, str]  # {"WORD": "mô tả lỗi"}
+    audio_urls: Dict[str, str] = {}  # {"WORD": "presigned_url"}
 
 
 class FluencyFeedback(BaseModel):
@@ -19,7 +20,7 @@ class FluencyFeedback(BaseModel):
 class GrammarErrorDetail(BaseModel):
     error_sentence: str
     correction: str
-    explanation: str
+    explanation: list[str]  # List các lỗi ngắn gọn
 
 
 class AccuracyFeedback(BaseModel):

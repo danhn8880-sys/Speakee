@@ -16,12 +16,8 @@ from services.transcript_service import TranscriptService
 from services.tts_service import TTSService
 
 # Import MinIO Client
-from module.database.minio_client import MinioClient
+from core.minio_client import MinioClient
 
-# Import TTS (nếu cần - có thể comment nếu chưa dùng)
-# import sys
-# sys.path.append(os.path.join(os.path.dirname(__file__), '../../tts'))
-# from chatterbox.inferrence import ChatterboxInference
 
 class Pronunciation(BaseAudioAssessor):
     """
@@ -183,8 +179,8 @@ class Pronunciation(BaseAudioAssessor):
                         # Kiểm tra xem file đã tồn tại trong MinIO chưa
                         if minio_client.audio_exists(minio_object_name):
                             logger.info(f"✓ Audio already exists in MinIO: {minio_object_name}")
-                            # Lấy presigned URL cho file đã có
-                            audio_url = minio_client.get_presigned_url(minio_object_name)
+                            # Lấy public URL cho file đã có
+                            audio_url = minio_client.get_public_audio_url(minio_object_name)
                             audio_urls[word] = audio_url
                         else:
                             # Tạo audio mới bằng TTS
@@ -207,8 +203,8 @@ class Pronunciation(BaseAudioAssessor):
                                         content_type="audio/wav"
                                     )
                                     
-                                    # Lấy presigned URL
-                                    audio_url = minio_client.get_presigned_url(minio_object_name)
+                                    # Lấy public URL
+                                    audio_url = minio_client.get_public_audio_url(minio_object_name)
                                     audio_urls[word] = audio_url
                                     logger.info(f"✓ Uploaded to MinIO: {minio_object_name}")
                                     

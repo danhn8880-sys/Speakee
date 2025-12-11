@@ -104,21 +104,6 @@ stop-all:
 	@docker compose down
 	@echo "All services stopped!"
 
-status:
-	@echo "English AI Service Status:"
-	@echo ""
-	@echo "Database (PostgreSQL):"
-	@docker compose ps postgres 2>/dev/null | grep -q "Up" && echo "  Running" || echo "  Not running"
-	@echo ""
-	@echo "API Backend:"
-	@pgrep -f "uvicorn api.main:app" >/dev/null && echo "  Running" || echo "  Not running"
-	@echo ""
-	@echo "Frontend:"
-	@pgrep -f "next dev" >/dev/null && echo "  Running" || echo "  Not running"
-	@echo ""
-	@echo "Docker Containers:"
-	@docker compose ps
-
 # === Code Quality ===
 lint:
 	@echo "Running mypy type checking..."
@@ -337,9 +322,6 @@ docker-prune:
 	else \
 		echo "Cancelled."; \
 	fi
-
-celery:
-	uv run celery -A module.worker.tasks worker --loglevel=info
 
 # Default target
 .DEFAULT_GOAL := help

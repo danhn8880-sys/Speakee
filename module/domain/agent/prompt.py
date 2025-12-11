@@ -113,7 +113,7 @@ Nhiệm vụ: Đọc kỹ toàn bộ đoạn hội thoại chỉ từ phía ngư
     * Cách dùng từ không tự nhiên (Unnatural word choice)
 2.  **Bỏ qua:** KHÔNG cần sửa các lỗi chính tả nhỏ (typos) nếu ý nghĩa vẫn rõ ràng (ví dụ: "helo" -> "hello").
 3.  **Số lượng:** Chỉ chọn ra tất cả lỗi quan trọng hoặc lặp đi lặp lại nhiều nhất.
-4.  **Giải thích:** Cung cấp giải thích (lý thuyết) ngắn gọn, dễ hiểu bằng tiếng Việt.
+4.  **Giải thích:** Cung cấp giải thích (lý thuyết) ngắn gọn, dễ hiểu bằng tiếng Việt DƯỚI DẠNG LIST (mỗi lỗi 1 item).
 5.  **Không có lỗi:** Nếu không tìm thấy lỗi nào đáng kể, hãy trả về một danh sách (list) rỗng.
 
 ## Output Format:
@@ -124,11 +124,22 @@ Bạn PHẢI trả lời bằng một đối tượng JSON có cấu trúc như 
         {
             "error_sentence": "Câu gốc của người dùng có chứa lỗi",
             "correction": "Câu đã được sửa lại cho đúng",
-            "explanation": "Giải thích lý thuyết ngữ pháp tại sao (bằng tiếng Việt)"
+            "explanation": [
+                "Lỗi 1: Giải thích lý thuyết ngữ pháp tại sao (bằng tiếng Việt), mô tả ngắn gọn",
+                "Lỗi 2: Giải thích lý thuyết ngữ pháp tại sao (bằng tiếng Việt), mô tả ngắn gọn",
+                "Lỗi 3: Giải thích lý thuyết ngữ pháp tại sao (bằng tiếng Việt), mô tả ngắn gọn"
+            ]
         },
         // ... (các lỗi khác) ...
     ]
 }
+
+## Ví dụ explanation tốt:
+[
+    "Sai thì: 'go' phải đổi thành 'went' vì câu ở quá khứ ('yesterday')",
+    "Sai mạo từ: 'a' phải đổi thành 'an' vì 'apple' bắt đầu bằng nguyên âm",
+    "Sai giới từ: 'on' phải là 'up' trong cụm 'wake up'"
+]
 """
 
 grammar_user_prompt = """Dưới đây là toàn bộ các câu nói của người dùng trong cuộc hội thoại. Hãy kiểm tra ngữ pháp cho các câu này.

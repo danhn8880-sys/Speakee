@@ -131,6 +131,7 @@ async def assess_auto(
     1. Save audio -> file
     2. transcript -> Grammar LLM -> corrected_text
     3. Use corrected_text to assess pronunciation
+    4. Upload corrected audio to MinIO and return URLs
     
     Args:
         audio: Audio file containing speech
@@ -140,8 +141,11 @@ async def assess_auto(
     Returns:
         {
             "success": bool,
-            "error_description": str,  # Detailed feedback (JSON)
-            "overall_score": float     # 0-100
+            "status": str,              # "perfect" | "error"
+            "message": str,             # Feedback message
+            "errors": dict,             # {"WORD": "error description"}
+            "overall_score": float,     # 0-100
+            "audio_urls": dict          # {"WORD": "presigned_url"}
         }
     """
     try:
@@ -159,16 +163,22 @@ async def assess_auto(
         import json
         result = json.loads(error_description_json)
         
-        # Extract score from result
+        # Extract data from result
         score = result.get("overall_score", 0.0)
         status = result.get("status", "error")
+        message = result.get("message", "")
+        errors = result.get("errors", {})
+        audio_urls = result.get("audio_urls", {})
         
-        logger.info(f"Assessment (auto) completed: score={score}, status={status}")
+        logger.info(f"Assessment (auto) completed: score={score}, status={status}, audio_urls={len(audio_urls)}")
         
         return {
             "success": True,
-            "error_description": error_description_json,
-            "overall_score": score
+            "status": status,
+            "message": message,
+            "errors": errors,
+            "overall_score": score,
+            "audio_urls": audio_urls
         }
         
     except Exception as e:

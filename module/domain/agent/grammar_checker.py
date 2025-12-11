@@ -8,7 +8,7 @@ from module.domain.agent.prompt import grammar_system_prompt, grammar_user_promp
 class GrammarError(BaseModel):
     error_sentence: str
     correction: str
-    explanation: str
+    explanation: List[str]  # List các lỗi ngắn gọn
 
 class GrammarCheckResult(BaseModel):
     errors: List[GrammarError]

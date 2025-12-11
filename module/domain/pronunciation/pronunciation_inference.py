@@ -32,8 +32,11 @@ PRONUNCIATION_API_URL = _get_pronunciation_api_url()
 @dataclass 
 class PronunciationInferenceResponse:
     success: bool
-    error_description: str
+    status: str
+    message: str
+    errors: dict
     overall_score: float
+    audio_urls: dict
 
 async def pronunciation_inference(audio_data: bytes, transcript: str, language: str = "en") -> PronunciationInferenceResponse:
     """
@@ -72,12 +75,15 @@ async def pronunciation_inference(audio_data: bytes, transcript: str, language: 
             response.raise_for_status()
             
             result = response.json()
-            logger.info(f"Pronunciation API returned: success={result.get('success')}, score={result.get('overall_score')}")
+            logger.info(f"Pronunciation API returned: success={result.get('success')}, score={result.get('overall_score')}, audio_urls={len(result.get('audio_urls', {}))}")
             
             return PronunciationInferenceResponse(
                 success=result.get("success", False),
-                error_description=result.get("error_description", ""),
-                overall_score=result.get("overall_score", 0.0)
+                status=result.get("status", "error"),
+                message=result.get("message", ""),
+                errors=result.get("errors", {}),
+                overall_score=result.get("overall_score", 0.0),
+                audio_urls=result.get("audio_urls", {})
             )
             
     except httpx.ConnectError as e:

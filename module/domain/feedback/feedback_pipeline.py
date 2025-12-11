@@ -97,7 +97,8 @@ class FeedbackPipeline:
                     'score': 0.0,
                     'status': 'error',
                     'message': 'Analysis failed',
-                    'errors': {}
+                    'errors': {},
+                    'audio_urls': {}
                 }
             
             if isinstance(fluency_result, Exception):
@@ -139,7 +140,8 @@ class FeedbackPipeline:
                 score=pronunciation_result['score'],
                 status=pronunciation_result['status'],
                 message=pronunciation_result['message'],
-                errors=pronunciation_result['errors']
+                errors=pronunciation_result['errors'],
+                audio_urls=pronunciation_result.get('audio_urls', {})
             )
             
             fluency_feedback = FluencyFeedback(
@@ -173,15 +175,12 @@ class FeedbackPipeline:
         logger.info("🎤 Analyzing pronunciation...")
         result = await pronunciation_inference(audio_bytes, transcript, language)
         
-        # Parse error_description JSON string
-        import json
-        error_data = json.loads(result.error_description)
-        
         return {
             'score': result.overall_score,
-            'status': error_data.get('status', 'error'),
-            'message': error_data.get('message', ''),
-            'errors': error_data.get('errors', {})
+            'status': result.status,
+            'message': result.message,
+            'errors': result.errors,
+            'audio_urls': result.audio_urls
         }
     
     async def _analyze_fluency(self, audio_bytes: bytes) -> dict:
@@ -289,23 +288,26 @@ if __name__ == "__main__":
             user_text="You did really well today. I can see that you're trying to improve your pronunciation, and it's definitely paying off. Keep practicing every day, even if it's just for a few minutes. Small progress adds up quickly.",
             language="en"
         )
-        print(result)
         
-        # print("="*60)
-        # print(f"Overall Score: {result.overall_score:.2f}/100")
-        # print("="*60)
-        # print(f"\n📢 Pronunciation: {result.pronunciation.score:.2f}/100")
-        # print(f"   Status: {result.pronunciation.status}")
-        # print(f"   Message: {result.pronunciation.message}")
-        # if result.pronunciation.errors:
-        #     print(f"   Errors:")
-        #     for word, error in result.pronunciation.errors.items():
-        #         print(f"      • {word}: {error}")
-        # print(f"\n⏱️  Fluency: {result.fluency.score:.2f}/10")
-        # print(f"   Pauses: {result.fluency.num_pauses}, Total silence: {result.fluency.total_silence_sec:.2f}s")
-        # print(f"\n✏️  Accuracy: {result.accuracy.score:.2f}/100")
-        # print(f"   Grammar errors: {result.accuracy.num_grammar_errors}")
-        # print(f"\n📝 Summary:\n{result.feedback_summary}")
-        # print("="*60)
+        print("="*60)
+        print(f"Overall Score: {result.overall_score:.2f}/100")
+        print("="*60)
+        print(f"\n📢 Pronunciation: {result.pronunciation.score:.2f}/100")
+        print(f"   Status: {result.pronunciation.status}")
+        print(f"   Message: {result.pronunciation.message}")
+        if result.pronunciation.errors:
+            print(f"   Errors:")
+            for word, error in result.pronunciation.errors.items():
+                print(f"      • {word}: {error}")
+        if result.pronunciation.audio_urls:
+            print(f"   Audio URLs:")
+            for word, url in result.pronunciation.audio_urls.items():
+                print(f"      • {word}: {url[:80]}...")
+        print(f"\n⏱️  Fluency: {result.fluency.score:.2f}/10")
+        print(f"   Pauses: {result.fluency.num_pauses}, Total silence: {result.fluency.total_silence_sec:.2f}s")
+        print(f"\n✏️  Accuracy: {result.accuracy.score:.2f}/100")
+        print(f"   Grammar errors: {result.accuracy.num_grammar_errors}")
+        print(f"\n📝 Summary:\n{result.feedback_summary}")
+        print("="*60)
     
     asyncio.run(test())
