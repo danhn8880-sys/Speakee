@@ -71,8 +71,6 @@ class RedisClient:
                 f"⚠️ Redis initialization failed: {e}. Continuing without Redis cache."
             )
 
-
-
     async def close(self) -> None:
         """Đóng Redis connection. Gọi khi app shutdown."""
         try:
@@ -248,12 +246,15 @@ class RedisClient:
 
     async def delete_session_state(self, session_id: int) -> None:
         """Xóa session state khỏi cache (khi WebSocket disconnect)."""
-        if not self.redis:
-            raise RuntimeError("Redis not initialized")
+        try:
+            if not self.redis:
+                raise RuntimeError("Redis not initialized")
 
-        key = f"session:{session_id}"
-        await self.redis.delete(key)
-        logger.info(f"🗑️ Session {session_id} removed from cache")
+            key = f"session:{session_id}"
+            await self.redis.delete(key)
+            logger.info(f"🗑️ Session {session_id} removed from cache")
+        except ValueError as e:
+            logger.warning(f"Failed to cleanup session in Redis: {e}")
 
     # ========================================
     # CONVERSATION STATE
@@ -263,20 +264,27 @@ class RedisClient:
         self, session_id: int, started: bool = True
     ) -> None:
         """Set conversation started state."""
-        if not self.redis:
-            raise RuntimeError("Redis not initialized")
+        try:
+            if not self.redis:
+                raise RuntimeError("Redis not initialized")
 
-        key = f"session:{session_id}"
-        await self.redis.hset(key, "conversation_started", "1" if started else "0")
+            key = f"session:{session_id}"
+            await self.redis.hset(key, "conversation_started", "1" if started else "0")
+        except ValueError as e:
+            logger.warning(f"Failed to set conversation_started in Redis: {e}")
 
     async def get_conversation_started(self, session_id: int) -> bool:
         """Get conversation started state."""
-        if not self.redis:
-            raise RuntimeError("Redis not initialized")
+        try:
+            if not self.redis:
+                raise RuntimeError("Redis not initialized")
 
-        key = f"session:{session_id}"
-        value = await self.redis.hget(key, "conversation_started")
-        return value == "1"
+            key = f"session:{session_id}"
+            value = await self.redis.hget(key, "conversation_started")
+            return value == "1"
+        except ValueError as e:
+            logger.warning(f"Failed to check conversation_started in Redis: {e}")
+            return False
 
     # ========================================
     # PERFORMANCE CACHE (Scenario)

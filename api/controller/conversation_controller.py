@@ -12,25 +12,15 @@ from fastapi_sqlalchemy import db
 
 from api.conversation import ConversationConfig, ConversationHandler
 from module.database.postgre.repository import scenario_repository, session_repository
-from module.database.postgre.tables import Session as DBSession
 from module.database.redis_client import redis_client
-from module.domain.tts.inference import get_speech_from_text
 from module.utils.log import setup_logger
+from api.controller.message_type import MessageType
 
 logger = setup_logger(__name__)
 router = APIRouter()
 
-# Store active conversations: session_id -> ConversationHandler
-# (Giữ in-memory vì ConversationHandler không serialize được)
+
 active_conversations: Dict[str, ConversationHandler] = {}
-
-# Store WebSocket connections: session_id -> WebSocket
-# (Giữ in-memory vì WebSocket objects không serialize được)
-active_websockets: Dict[str, WebSocket] = {}
-
-# conversation_started đã chuyển sang Redis
-# Sử dụng: await redis_client.get_conversation_started(session_id)
-# và: await redis_client.set_conversation_started(session_id, True)
 
 
 class WebSocketConversationHandler:
@@ -122,213 +112,24 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
 
         # Tạo ConversationHandler
         config = ConversationConfig()
+        ws_handler = WebSocketConversationHandler(websocket)
         conversation_handler = ConversationHandler(
             config,
             session_id=session_id,
             initial_chat_history=[],
             scenario_data=scenario_data,
+            websocket_handler=ws_handler,
         )
-
-        # Tạo WebSocket wrapper
-        ws_handler = WebSocketConversationHandler(websocket)
-
-        # Set WebSocket handler cho ConversationHandler
-        conversation_handler.set_websocket_handler(ws_handler)
-
-        # Override conversation handler methods để gửi qua WebSocket
-        original_send_text = conversation_handler._send_text_chunk
-        original_run_tts = conversation_handler._run_tts_and_stream
-
-        async def send_text_via_ws(data: Dict[str, Any]):
-            """Override để gửi text qua WebSocket"""
-            msg_type = data.get("type")
-            if msg_type == "ai_response":
-                # Skip sending full text, rely on run_tts_via_ws to stream sentences
-                logger.info(
-                    "Skipping full ai_response text, waiting for TTS streaming sentences"
-                )
-            elif msg_type == "user_transcript":
-                await websocket.send_json(
-                    {
-                        "type": "transcript",
-                        "content": data.get("content", ""),
-                        "timestamp": data.get("timestamp", datetime.now().isoformat()),
-                    }
-                )
-            elif msg_type == "status":
-                await websocket.send_json(
-                    {
-                        "type": "status",
-                        "content": data.get("content", ""),
-                        "timestamp": datetime.now().isoformat(),
-                    }
-                )
-            elif msg_type == "not_relevant":
-                await websocket.send_json(
-                    {
-                        "type": "not_relevant",
-                        "message": data.get("message", ""),
-                        "explanation": data.get("explanation", ""),
-                        "guidance": data.get("guidance", ""),
-                        "timestamp": data.get("timestamp", datetime.now().isoformat()),
-                    }
-                )
-            elif msg_type == "suggestion":
-                await websocket.send_json(
-                    {
-                        "type": "suggestion",
-                        "content": data.get("content", ""),
-                        "timestamp": data.get("timestamp", datetime.now().isoformat()),
-                    }
-                )
-
-        async def run_tts_via_ws(text: str):
-            """
-            Override để gửi audio qua WebSocket - STREAMING TỪNG CÂU
-
-            Flow mới (BE gửi text + audio cùng lúc):
-            1. Split text thành sentences
-            2. Với mỗi sentence:
-               a. Gọi TTS cho sentence đó
-               b. Gửi sentence_chunk với text + audio_base64 → FE
-            3. FE nhận và bỏ vào queue để phát lần lượt
-            """
-            import base64
-            import re
-
-            def split_into_sentences(text: str) -> list:
-                """Split text thành các câu riêng biệt"""
-                try:
-                    # Use a capture group to keep the delimiters (punctuation)
-                    # Split by . ! ? followed by optional space
-                    # But re.split with capture group returns [part, delimiter, part, delimiter...]
-                    parts = re.split(r"([.!?]+)", text)
-
-                    sentences = []
-                    current_sentence = ""
-
-                    for part in parts:
-                        if not part:
-                            continue
-
-                        # If part is punctuation, append to current sentence and finish it
-                        if re.match(r"^[.!?]+$", part):
-                            current_sentence += part
-                            sentences.append(current_sentence.strip())
-                            current_sentence = ""
-                        else:
-                            # If we have a pending sentence (missing punctuation?), append it first?
-                            # Actually, normally part is text.
-                            # If current_sentence is not empty (e.g. from previous text part that didn't have punctuation?)
-                            # Text: "Hello world" -> part="Hello world". cur="Hello world".
-                            # Punct: "." -> cur="Hello world.". append.
-                            # Next: " How are you" -> part=" How are you". cur=" How are you".
-                            if current_sentence:
-                                sentences.append(current_sentence.strip())
-
-                            current_sentence = part
-
-                    # Append any remaining text
-                    if current_sentence:
-                        sentences.append(current_sentence.strip())
-
-                    # Filter empty
-                    return [s for s in sentences if s]
-                except Exception as e:
-                    logger.error(f"Error splitting sentences: {e}")
-                    return [text]
-
-            try:
-                logger.info(f"Generating TTS for: {text[:50]}...")
-
-                # Split text thành sentences
-                sentences = split_into_sentences(text)
-                logger.info(f"Split result: {sentences}")
-                logger.info(f"Split into {len(sentences)} sentences")
-
-                if not sentences:
-                    sentences = [text]
-
-                # Gửi signal bắt đầu streaming
-                await websocket.send_json(
-                    {
-                        "type": "ai_streaming_start",
-                        "total_sentences": len(sentences),
-                        "timestamp": datetime.now().isoformat(),
-                    }
-                )
-
-                all_audio_bytes = b""
-
-                for i, sentence in enumerate(sentences):
-                    if not sentence:
-                        continue
-
-                    logger.info(
-                        f"Processing sentence {i+1}/{len(sentences)}: {sentence[:30]}..."
-                    )
-
-                    # 1. Generate TTS cho sentence
-                    audio_bytes = await get_speech_from_text(sentence)
-                    logger.info(
-                        f"TTS for sentence {i+1} returned {len(audio_bytes)} bytes"
-                    )
-                    all_audio_bytes += audio_bytes
-
-                    # 2. Encode audio to base64
-                    audio_base64 = base64.b64encode(audio_bytes).decode("utf-8")
-
-                    # 3. Gửi sentence_chunk với cả text và audio_base64
-                    await websocket.send_json(
-                        {
-                            "type": "sentence_chunk",
-                            "text": sentence,
-                            "audio_base64": audio_base64,
-                            "sentence_index": i,
-                            "total_sentences": len(sentences),
-                            "is_last": (i == len(sentences) - 1),
-                            "timestamp": datetime.now().isoformat(),
-                        }
-                    )
-                    logger.info(
-                        f"Sent sentence_chunk {i+1}/{len(sentences)} via WebSocket"
-                    )
-
-                # Gửi signal kết thúc streaming
-                await websocket.send_json(
-                    {
-                        "type": "ai_streaming_end",
-                        "total_audio_bytes": len(all_audio_bytes),
-                        "timestamp": datetime.now().isoformat(),
-                    }
-                )
-
-                logger.info(
-                    f"Streaming completed: {len(sentences)} sentences, {len(all_audio_bytes)} total bytes"
-                )
-
-            except Exception as e:
-                logger.exception(f"TTS streaming error: {e}", exc_info=True)
-                raise
-
-        # Override methods
-        conversation_handler._send_text_chunk = send_text_via_ws
-        conversation_handler._run_tts_and_stream = run_tts_via_ws
 
         # Store handlers (in-memory)
         active_conversations[session_id_str] = conversation_handler
-        active_websockets[session_id_str] = websocket
 
-        # Cache session state trong Redis
-        try:
-            await redis_client.set_session_active(
-                session_id=session_id,
-                scenario_id=scenario_data.id if scenario_data else None,
-                user_id=db_session.user_id if db_session else None,
-                websocket_connected=True,
-            )
-        except Exception as e:
-            logger.warning(f"Failed to cache session in Redis: {e}")
+        await redis_client.set_session_active(
+            session_id=session_id,
+            scenario_id=scenario_data.id if scenario_data else None,
+            user_id=db_session.user_id if db_session else None,
+            websocket_connected=True,
+        )
 
         # Send connected message
         await websocket.send_json(
@@ -341,6 +142,8 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
 
         # Message loop
         audio_buffer = bytearray()
+
+        # Biến để check người dùng đang ghi âm
         is_receiving_audio = False
 
         while True:
@@ -351,21 +154,14 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                 if "text" in message:
                     # Text message
                     data = json.loads(message["text"])
-                    msg_type = data.get("type")
+                    msg_type = MessageType(data.get("type"))
                     logger.info(f"Received message type: {msg_type}")
 
-                    if msg_type == "start_conversation":
+                    if msg_type == MessageType.START_CONVERSATION:
                         # Prevent duplicate start_conversation calls (check Redis)
-                        already_started = False
-                        try:
-                            already_started = (
-                                await redis_client.get_conversation_started(session_id)
-                            )
-                        except Exception as e:
-                            logger.warning(
-                                f"Failed to check conversation_started in Redis: {e}"
-                            )
-
+                        already_started = await redis_client.get_conversation_started(
+                            session_id
+                        )
                         if already_started:
                             logger.warning(
                                 f"Conversation already started for session {session_id_str}, ignoring duplicate start_conversation"
@@ -379,14 +175,7 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                             continue
 
                         # Mark conversation as started (in Redis)
-                        try:
-                            await redis_client.set_conversation_started(
-                                session_id, True
-                            )
-                        except Exception as e:
-                            logger.warning(
-                                f"Failed to set conversation_started in Redis: {e}"
-                            )
+                        await redis_client.set_conversation_started(session_id, True)
 
                         # Generate và gửi opening message
                         logger.info("Starting conversation...")
@@ -403,11 +192,18 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                                 {"role": "ai", "content": opening_message}
                             )
 
-                            # Send text - REMOVED to avoid duplicate
-                            # await ws_handler.send_text(opening_message)
+                            # Generate và gửi audio, capture for storage
+                            sentences, audio_list = (
+                                await conversation_handler.run_tts_and_stream(
+                                    opening_message
+                                )
+                            )
 
-                            # Generate và gửi audio
-                            await run_tts_via_ws(opening_message)
+                            # Store in _last_ai_turn for saving when user responds
+                            conversation_handler._last_ai_turn = {
+                                "texts": sentences,
+                                "audio_bytes": audio_list,
+                            }
 
                             # Send acknowledgment
                             await websocket.send_json(
@@ -417,7 +213,9 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                                 }
                             )
 
-                            logger.info("Opening message sent successfully")
+                            logger.info(
+                                f"Opening message sent successfully, stored {len(sentences)} sentences in _last_ai_turn"
+                            )
 
                         except Exception as e:
                             logger.exception(
@@ -430,7 +228,7 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                                 }
                             )
 
-                    elif msg_type == "audio_start":
+                    elif msg_type == MessageType.AUDIO_START:
                         # Bắt đầu nhận audio từ user
                         logger.info(
                             f"Received audio_start for session {session_id_str}"
@@ -439,7 +237,7 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                         is_receiving_audio = True
                         logger.info("Started receiving user audio")
 
-                    elif msg_type == "audio_end":
+                    elif msg_type == MessageType.AUDIO_END:
                         # Kết thúc nhận audio, xử lý STT
                         logger.info(f"Received audio_end for session {session_id_str}")
                         logger.info(
@@ -473,42 +271,14 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                         audio_buffer = bytearray()
                         is_receiving_audio = False
 
-                    elif msg_type == "stop_recording":
-                        # Kết thúc nhận audio, xử lý STT (backward compatibility)
-                        logger.info(
-                            f"Received stop_recording for session {session_id_str}"
-                        )
-                        if is_receiving_audio and len(audio_buffer) > 0:
-                            try:
-                                logger.info(
-                                    f"Processing user audio: {len(audio_buffer)} bytes (WebM/Opus format)"
-                                )
-                                # Frontend gửi WebM/Opus, gửi trực tiếp đến STT API
-                                audio_bytes = bytes(audio_buffer)
-                                # Process với conversation handler (sẽ gửi WebM bytes đến STT API)
-                                asyncio.create_task(
-                                    conversation_handler.process_user_audio_webm(
-                                        audio_bytes
-                                    )
-                                )
-                                logger.info(
-                                    "Created task to process user speech (WebM)"
-                                )
-                            except Exception as e:
-                                logger.exception(
-                                    f"Error processing user audio: {e}", exc_info=True
-                                )
-                        audio_buffer = bytearray()
-                        is_receiving_audio = False
-
-                    elif msg_type == "cancel_recording":
+                    elif msg_type == MessageType.CANCEL_RECORDING:
                         logger.info(
                             f"Received cancel_recording for session {session_id_str}"
                         )
                         audio_buffer = bytearray()
                         is_receiving_audio = False
 
-                    elif msg_type == "ping":
+                    elif msg_type == MessageType.PING:
                         # Keep-alive
                         await websocket.send_json({"type": "pong"})
 
@@ -551,9 +321,9 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                     # Connection already closed, break loop
                     logger.info(f"Connection closed while sending error: {send_error}")
                     break
-                except:
+                except Exception as e:
                     # Other errors when sending, continue loop
-                    pass
+                    logger.exception(f"Error sending error: {e}", exc_info=True)
 
     except Exception as e:
         logger.exception(f"Error setting up WebSocket conversation: {e}", exc_info=True)
@@ -561,13 +331,8 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
         # Cleanup in-memory
         if session_id_str in active_conversations:
             del active_conversations[session_id_str]
-        if session_id_str in active_websockets:
-            del active_websockets[session_id_str]
 
         # Cleanup Redis
-        try:
-            await redis_client.delete_session_state(session_id)
-        except Exception as e:
-            logger.warning(f"Failed to cleanup session in Redis: {e}")
+        await redis_client.delete_session_state(session_id)
 
         logger.info(f"Cleaned up conversation for session {session_id}")

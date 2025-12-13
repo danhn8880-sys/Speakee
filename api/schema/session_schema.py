@@ -58,13 +58,11 @@ from module.schema.feedback import (
 
 class SentenceDetail(BaseModel):
     id: int
-    user_content: Optional[str]
-    ai_content: Optional[str]
-    user_audio_url: Optional[str]
-    ai_audio_url: Optional[str]
-    pronunciation_feedback: Optional[PronunciationFeedback]
-    fluency_feedback: Optional[FluencyFeedback]
-    accuracy_feedback: Optional[AccuracyFeedback]
+    user_content: Optional[dict] = None  # Message as dict: {content, audio_url}
+    ai_content: Optional[List[dict]] = None  # List[Message] as list of dicts
+    pronunciation_feedback: Optional[PronunciationFeedback] = None
+    fluency_feedback: Optional[FluencyFeedback] = None
+    accuracy_feedback: Optional[AccuracyFeedback] = None
 
 
 class SessionFeedbackResponse(BaseModel):
@@ -78,6 +76,10 @@ class SessionFeedbackResponse(BaseModel):
     fluency_score: float = 0
     pronunciation_score: float = 0
     accuracy_score: float = 0
+
+    fluency_comment: str
+    pronunciation_comment: str
+    accuracy_comment: str
 
     sentences: List[SentenceDetail]
 

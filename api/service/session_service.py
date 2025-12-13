@@ -8,15 +8,25 @@ from fastapi import HTTPException
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.schema.api_response_schema import MessageResponse
-from api.schema.session_schema import (ChatHistoryItem, ScenarioInfo,
-                                       SessionInitResponse, SessionRequest,
-                                       SessionResponse, SessionResumeInfo,
-                                       SessionWithDetailsResponse,
-                                       UpdateSessionRequest)
-from module.database.postgre.repository import (Session, scenario_repository,
-                                                sentence_repository,
-                                                session_repository,
-                                                user_repository)
+from api.schema.session_schema import (
+    ChatHistoryItem,
+    ScenarioInfo,
+    SentenceDetail,
+    SessionFeedbackResponse,
+    SessionInitResponse,
+    SessionRequest,
+    SessionResponse,
+    SessionResumeInfo,
+    SessionWithDetailsResponse,
+    UpdateSessionRequest,
+)
+from module.database.postgre.repository import (
+    Session,
+    scenario_repository,
+    sentence_repository,
+    session_repository,
+    user_repository,
+)
 
 
 def init_session(scenario_id: int, auth_id: int) -> SessionInitResponse:
@@ -101,24 +111,28 @@ def resume_session(session_id: int, auth_id: int) -> SessionInitResponse:
 
         if sentences:
             for sentence in sentences:
-                # Thêm AI message nếu có
+                # Thêm AI messages nếu có (ai_content is List[Message])
                 if sentence.ai_content:
-                    history.append(
-                        ChatHistoryItem(
-                            role="ai",
-                            content=sentence.ai_content,
-                            audio_url=sentence.ai_audio_url,
-                        )
-                    )
-                # Thêm User message nếu có
+                    for ai_msg in sentence.ai_content:
+                        if isinstance(ai_msg, dict):
+                            history.append(
+                                ChatHistoryItem(
+                                    role="ai",
+                                    content=ai_msg.get("content", ""),
+                                    audio_url=ai_msg.get("audio_url"),
+                                )
+                            )
+                # Thêm User message nếu có (user_content is Message)
                 if sentence.user_content:
-                    history.append(
-                        ChatHistoryItem(
-                            role="user",
-                            content=sentence.user_content,
-                            audio_url=sentence.user_audio_url,
+                    user_msg = sentence.user_content
+                    if isinstance(user_msg, dict):
+                        history.append(
+                            ChatHistoryItem(
+                                role="user",
+                                content=user_msg.get("content", ""),
+                                audio_url=user_msg.get("audio_url"),
+                            )
                         )
-                    )
 
         return SessionInitResponse(
             status="resumed",
@@ -409,6 +423,64 @@ def delete_session(id: int, auth_id: int):
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
 
+def get_fluency_comment(score: int) -> str:
+    """Return fluency comment based on score (1-10)."""
+    score = score // 10
+    comments = {
+        1: "Bạn nói rất ngập ngừng và gần như không giữ được mạch câu. Cần luyện các mẫu câu cơ bản hơn.",
+        2: "Bạn nói chậm và dừng nhiều lần để nghĩ từ, khiến ý chưa liền mạch.",
+        3: "Bạn diễn đạt được ý nhưng vẫn ngập ngừng khá nhiều, tốc độ còn chậm.",
+        4: "Bạn nói được ý cơ bản nhưng câu còn rời rạc và thiếu tự nhiên.",
+        5: "Bạn nói ổn nhưng vẫn có vài chỗ dừng lại, mạch nói chưa thật sự mượt.",
+        6: "Bạn nói khá trôi chảy, chỉ đôi lúc chậm nhịp khi gặp từ khó.",
+        7: "Bạn nói tự nhiên, tốc độ đều, chỉ hơi ngập ngừng khi chuyển ý phức tạp.",
+        8: "Bạn giữ mạch nói tốt, trôi chảy và chuyển ý mượt mà.",
+        9: "Bạn nói rất trôi chảy, hầu như không có độ trễ khi diễn đạt.",
+        10: "Bạn nói cực kỳ tự nhiên, mượt và liền mạch từ đầu đến cuối.",
+    }
+    # Clamp score to 1-10 range
+    clamped_score = max(1, min(10, score))
+    return comments.get(clamped_score, comments[5])
+
+
+def get_pronunciation_comment(score: int) -> str:
+    """Return pronunciation comment based on score (1-10)."""
+    comments = {
+        1: "Bạn phát âm khó nghe và gây gián đoạn giao tiếp.",
+        2: "Bạn phát âm nhiều lỗi, người nghe khó hiểu.",
+        3: "Bạn phát âm còn yếu, cần rất nhiều nỗ lực để hiểu.",
+        4: "Bạn phát âm chưa rõ, đôi lúc gây nhầm lẫn.",
+        5: "Bạn phát âm tương đối, nhưng còn nhiều lỗi nhỏ.",
+        6: "Bạn phát âm khá rõ, thỉnh thoảng vẫn phải đoán ý.",
+        7: "Bạn phát âm dễ hiểu, lỗi không ảnh hưởng nhiều.",
+        8: "Bạn phát âm rõ và có sử dụng ngữ điệu.",
+        9: "Bạn phát âm rất rõ, ngữ điệu tốt.",
+        10: "Bạn phát âm tự nhiên, rõ ràng và truyền đạt ý rất hiệu quả.",
+    }
+    # Clamp score to 1-10 range
+    clamped_score = max(1, min(10, score))
+    return comments.get(clamped_score, comments[5])
+
+
+def get_accuracy_comment(score: int) -> str:
+    """Return grammar/accuracy comment based on score (1-10)."""
+    comments = {
+        1: "Bạn chỉ dùng được từ/cụm từ rất ngắn, câu chưa hình thành rõ.",
+        2: "Bạn dùng câu rất đơn giản và còn sai nhiều.",
+        3: "Bạn dùng được vài cấu trúc đơn nhưng lỗi khá thường xuyên.",
+        4: "Bạn dùng được câu đơn, nhưng lỗi khiến ý đôi lúc chưa rõ.",
+        5: "Bạn dùng được câu đơn khá ổn, ít dùng câu phức.",
+        6: "Bạn dùng được nhiều câu đơn, câu phức còn hạn chế nhưng hiểu được.",
+        7: "Bạn dùng được cả câu đơn và một số câu phức, lỗi không nhiều.",
+        8: "Bạn dùng cấu trúc khá đa dạng, lỗi chủ yếu ở câu phức.",
+        9: "Bạn dùng tốt cả câu đơn và câu phức, rất ít lỗi.",
+        10: "Bạn dùng cấu trúc linh hoạt, chính xác và rất rõ nghĩa.",
+    }
+    # Clamp score to 1-10 range
+    clamped_score = max(1, min(10, score))
+    return comments.get(clamped_score, comments[5])
+
+
 def get_session_feedback(id: int, auth_id: int):
     try:
         user_id = user_repository.get_user_id_by_auth_id(auth_id)
@@ -432,9 +504,6 @@ def get_session_feedback(id: int, auth_id: int):
         count_pronunciation = 0
         total_accuracy = 0
         count_accuracy = 0
-
-        from api.schema.session_schema import (SentenceDetail,
-                                               SessionFeedbackResponse)
 
         for s in sentences:
             # Map feedback to Pydantic models (JSONB dicts form DB)
@@ -479,10 +548,8 @@ def get_session_feedback(id: int, auth_id: int):
             sentence_details.append(
                 SentenceDetail(
                     id=s.id,
-                    user_content=s.user_content,
-                    ai_content=s.ai_content,
-                    user_audio_url=s.user_audio_url,
-                    ai_audio_url=s.ai_audio_url,
+                    user_content=s.user_content,  # Now a dict: {content, audio_url}
+                    ai_content=s.ai_content,  # Now a List[dict]
                     pronunciation_feedback=p_feedback,
                     fluency_feedback=f_feedback,
                     accuracy_feedback=a_feedback,
@@ -501,7 +568,15 @@ def get_session_feedback(id: int, auth_id: int):
             else 0
         )
 
+        # Round scores for comments (use integer for lookup)
+        rounded_fluency = round(avg_fluency)
+        rounded_pronunciation = round(avg_pronunciation)
+        rounded_accuracy = round(avg_accuracy)
+
         feedback_response = SessionFeedbackResponse(
+            fluency_comment=get_fluency_comment(rounded_fluency),
+            pronunciation_comment=get_pronunciation_comment(rounded_pronunciation),
+            accuracy_comment=get_accuracy_comment(rounded_accuracy),
             session_id=session.id,
             scenario_id=session.scenario_id,
             start_time=session.start_time,

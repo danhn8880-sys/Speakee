@@ -3,6 +3,8 @@ import os
 import httpx
 import socket
 from loguru import logger
+
+
 def _get_tts_api_url() -> str:
     """
     Get TTS API URL, auto-detect if running in Docker or locally
@@ -12,7 +14,7 @@ def _get_tts_api_url() -> str:
         return os.getenv("TTS_API_URL")
     if os.getenv("AI_TTS_URL"):
         return os.getenv("AI_TTS_URL")
-    
+
     # Auto-detect: try to resolve 'ai-tts' hostname
     # If it fails, we're probably running outside Docker
     try:
@@ -23,30 +25,30 @@ def _get_tts_api_url() -> str:
         # Cannot resolve, running outside Docker
         return "http://localhost:8003"
 
+
 # Get TTS API URL from environment or use default
 TTS_API_URL = _get_tts_api_url()
+
 
 async def get_speech_from_text(text: str, format: str = "wav") -> bytes:
     """
     Call TTS API để generate speech từ text
-    
+
     Args:
         text: Text to convert to speech
         format: Audio format (wav, mp3, etc.)
-    
+
     Returns:
         Audio data as bytes
     """
 
-    logger.info(f"Calling TTS API at {TTS_API_URL}/synthesize with text length: {len(text)}")
+    logger.info(
+        f"Calling TTS API at {TTS_API_URL}/synthesize with text length: {len(text)}"
+    )
     try:
         async with httpx.AsyncClient(timeout=120.0) as client:
             response = await client.post(
-                f"{TTS_API_URL}/synthesize",
-                data={
-                    "text": text,
-                    "format": format
-                }
+                f"{TTS_API_URL}/synthesize", data={"text": text, "format": format}
             )
             logger.info(f"TTS API response status: {response.status_code}")
             response.raise_for_status()
@@ -61,12 +63,10 @@ async def get_speech_from_text(text: str, format: str = "wav") -> bytes:
     except Exception as e:
         logger.error(f"TTS API error: {e}", exc_info=True)
         raise
-    
+
+
 if __name__ == "__main__":
-    result = asyncio.run(get_speech_from_text("Each case study is sourced from detailed blogs, " \
-    "papers, or articles about ML systems developed in-house, providing genuine and firsthand " \
-    "insights."))
-    # Phát ra âm thanh từ thiết bị 
+    result = asyncio.run(get_speech_from_text("to"))
+    # Phát ra âm thanh từ thiết bị
     with open("test.wav", "wb") as f:
         f.write(result)
-        

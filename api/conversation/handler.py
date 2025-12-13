@@ -2,20 +2,20 @@
 Conversation Handler - Xử lý flow STT → Multi-Agent → TTS và quản lý chat history
 """
 
-import asyncio
 import base64
 import io
 import os
+import re
 import socket
 from datetime import datetime
 from typing import Any, Dict, List, Optional
+import asyncio
 
 import httpx
 import numpy as np
 import soundfile as sf
 
 from module.database.postgre.tables import Scenario
-from module.database.redis_client import redis_client
 from module.domain.agent.multi_agent import MultiAgentOrchestrator, RolePlayAgent
 from module.domain.tts.inference import get_speech_from_text
 from module.utils.log import setup_logger
@@ -26,6 +26,43 @@ from .config import ConversationConfig
 logger = setup_logger(__name__)
 
 
+class SentenceBuffer:
+    """Buffer tokens và yield sentences khi detect punctuation"""
+
+    SENTENCE_ENDINGS = re.compile(r"[.!?]")
+
+    def __init__(self):
+        self.buffer = ""
+
+    def add(self, token: str) -> Optional[str]:
+        """
+        Add token, return completed sentence if found.
+
+        Args:
+            token: Token string từ LLM
+
+        Returns:
+            Sentence string nếu đã tìm thấy punctuation, None nếu chưa
+        """
+        self.buffer += token
+        # Check for sentence ending
+        match = self.SENTENCE_ENDINGS.search(self.buffer)
+        if match:
+            end_idx = match.end()
+            sentence = self.buffer[:end_idx].strip()
+            self.buffer = self.buffer[end_idx:].lstrip()
+            return sentence
+        return None
+
+    def flush(self) -> Optional[str]:
+        """Return remaining buffer content"""
+        if self.buffer.strip():
+            remaining = self.buffer.strip()
+            self.buffer = ""
+            return remaining
+        return None
+
+
 class ConversationHandler:
     """Xử lý conversation flow: STT → Multi-Agent → TTS"""
 
@@ -33,6 +70,7 @@ class ConversationHandler:
         self,
         config: ConversationConfig,
         scenario_data: Scenario,
+        websocket_handler: "WebSocketConversationHandler",
         session_id: Optional[int] = None,
         initial_chat_history: Optional[List[Dict]] = None,
     ):
@@ -97,24 +135,19 @@ class ConversationHandler:
                     )
 
         # WebSocket handler để gửi text và audio (sẽ được set từ bên ngoài)
-        self.websocket_handler = None
-
-        # Buffer để lưu chat logs trước khi POST về backend
-        self.pending_logs: List[Dict[str, Any]] = []
+        self.websocket_handler = websocket_handler
 
         # Processing lock
         self._processing = False
 
-        logger.info("ConversationHandler initialized with multi-agent system")
+        # Track previous AI turn for saving (texts + audio bytes)
+        self._last_ai_turn: Dict[str, list] = {"texts": [], "audio_bytes": []}
 
-    def set_websocket_handler(self, handler):
-        """Set WebSocket handler để gửi text và audio"""
-        self.websocket_handler = handler
-        logger.info("WebSocket handler set")
+        logger.info("ConversationHandler initialized with multi-agent system")
 
     async def process_user_audio_webm(self, audio_bytes: bytes):
         """
-        Xử lý audio WebM/Opus từ user: Gửi trực tiếp đến STT API
+        Xử lý audio WebM/Opus từ user: STT → Streaming Multi-Agent → TTS (streaming)
 
         Args:
             audio_bytes: WebM/Opus audio bytes
@@ -150,90 +183,25 @@ class ConversationHandler:
                 }
             )
 
-            # 2. Multi-Agent - Generate response
-            logger.info("Generating AI response with multi-agent...")
+            # Update conversation history with user message
+            self.conversation_history.append({"role": "user", "content": transcript})
+
+            # Save previous AI turn + current user data to DB (fire-and-forget)
+            if self._last_ai_turn["texts"]:
+                asyncio.create_task(
+                    self._publish_to_redis_queue(
+                        user_audio=audio_bytes,
+                        user_text=transcript,
+                        ai_audio=self._last_ai_turn["audio_bytes"],
+                        ai_text=self._last_ai_turn["texts"],
+                    )
+                )
+
+            # 2. Multi-Agent Streaming - Generate response và TTS song song
+            logger.info("Generating AI response with streaming multi-agent...")
             await self._send_text_chunk({"type": "status", "content": "Thinking..."})
 
-            agent_result = await self._generate_ai_response(transcript)
-
-            logger.info(
-                f"Multi-Agent Result: relevant={not agent_result['is_not_relevant']}"
-            )
-
-            # 3. Handle response (relevant or not relevant)
-            if agent_result["is_not_relevant"]:
-                # Not relevant - send guidance message
-                await self._send_text_chunk(
-                    {
-                        "type": "not_relevant",
-                        "message": agent_result.get("not_relevant_message", ""),
-                        "explanation": agent_result.get("explanation", ""),
-                        "guidance": agent_result.get("guidance", ""),
-                        "timestamp": datetime.utcnow().isoformat(),
-                    }
-                )
-
-                # Still generate TTS for guidance message
-                guidance_text = agent_result.get(
-                    "guidance", agent_result.get("not_relevant_message", "")
-                )
-                if guidance_text:
-                    await self._run_tts_and_stream(guidance_text)
-
-                await self._send_text_chunk({"type": "status", "content": "Ready"})
-                return
-
-            # Relevant - send AI message and suggestion
-            ai_message = agent_result["ai_message"]
-            suggestion = agent_result.get("suggestion", "")
-
-            logger.info(f"AI Message: {ai_message}")
-            if suggestion:
-                logger.info(f"Suggestion: {suggestion}")
-
-            # Send AI response
-            await self._send_text_chunk(
-                {
-                    "type": "ai_response",
-                    "content": ai_message,
-                    "timestamp": datetime.utcnow().isoformat(),
-                }
-            )
-
-            # 4. TTS - Convert response to speech và stream
-            logger.info("Generating speech...")
-            await self._run_tts_and_stream(ai_message)
-
-            # Send suggestion if available
-            if suggestion:
-                await self._send_text_chunk(
-                    {
-                        "type": "suggestion",
-                        "content": suggestion,
-                        "timestamp": datetime.utcnow().isoformat(),
-                    }
-                )
-
-            # 5. Save to buffer để POST về backend sau
-            self.pending_logs.append(
-                {
-                    "user_transcript": transcript,
-                    "ai_text": ai_message,
-                    "suggestion": suggestion,
-                    "timestamp": timestamp,
-                    "metadata": {
-                        "audio_size": len(audio_bytes),
-                        "is_not_relevant": agent_result.get("is_not_relevant", False),
-                    },
-                }
-            )
-
-            # 6. Publish vào Redis Queue (Worker sẽ consume và xử lý scoring)
-            asyncio.create_task(
-                self._publish_to_redis_queue(
-                    user_audio=audio_bytes, user_text=transcript, ai_text=ai_message
-                )
-            )
+            await self._generate_ai_response_streaming(transcript)
 
             await self._send_text_chunk({"type": "status", "content": "Ready"})
 
@@ -245,147 +213,167 @@ class ConversationHandler:
         finally:
             self._processing = False
 
-    async def process_user_speech(self, audio_data: np.ndarray):
+    async def _generate_ai_response_streaming(self, user_message: str):
         """
-        Xử lý speech từ user: STT → Agent → TTS
+        Generate AI response with streaming + TTS concurrent.
 
-        Args:
-            audio_data: Audio data (numpy array, float32, 16kHz)
+        Producer-Consumer Pattern để đảm bảo thứ tự:
+        1. Producer: Stream tokens → buffer → put (index, sentence) vào queue
+        2. TTS Workers: Lấy từ queue → gọi TTS → put result vào result_dict
+        3. Sender: Gửi sentences theo thứ tự index (0, 1, 2, ...)
         """
-        if self._processing:
-            logger.warning("Already processing a request, skipping")
-            return
+        sentence_buffer = SentenceBuffer()
+        sentence_queue: asyncio.Queue = asyncio.Queue()
+        results: Dict[int, tuple] = {}  # {index: (sentence, audio_bytes, audio_base64)}
+        next_to_send = [0]  # Use list for mutability in nested function
+        sentence_index = [0]
+        full_response = [""]
+        done_producing = asyncio.Event()
+        suggestion_holder = [None]
 
-        self._processing = True
+        # Collect sentences and audio for saving
+        collected_sentences: list[str] = []
+        collected_audio: list[bytes] = []
 
-        try:
-            timestamp = datetime.utcnow().isoformat()
+        async def tts_worker():
+            """Worker: consume từ queue, gọi TTS, lưu vào results"""
+            while True:
+                try:
+                    idx, sentence = await asyncio.wait_for(
+                        sentence_queue.get(), timeout=0.1
+                    )
+                    logger.info(
+                        f"TTS Worker processing sentence {idx}: {sentence[:30]}..."
+                    )
+                    audio_bytes = await get_speech_from_text(sentence)
+                    audio_base64 = base64.b64encode(audio_bytes).decode("utf-8")
+                    results[idx] = (sentence, audio_bytes, audio_base64)
+                    sentence_queue.task_done()
+                except asyncio.TimeoutError:
+                    if done_producing.is_set() and sentence_queue.empty():
+                        break
+                except Exception as e:
+                    logger.error(f"TTS Worker error: {e}", exc_info=True)
+                    if done_producing.is_set() and sentence_queue.empty():
+                        break
 
-            # 1. STT - Convert speech to text
-            logger.info("Running STT...")
-            await self._send_text_chunk({"type": "status", "content": "Listening..."})
+        async def sender():
+            """Sender: gửi sentences theo thứ tự"""
+            while True:
+                if next_to_send[0] in results:
+                    sentence, audio_bytes_chunk, audio_base64 = results.pop(
+                        next_to_send[0]
+                    )
+                    # Store for later saving
+                    collected_sentences.append(sentence)
+                    collected_audio.append(audio_bytes_chunk)
 
-            transcript = await self._run_stt(audio_data)
+                    await self.websocket_handler.websocket.send_json(
+                        {
+                            "type": "sentence_chunk",
+                            "text": sentence,
+                            "audio_base64": audio_base64,
+                            "sentence_index": next_to_send[0],
+                            "timestamp": datetime.now().isoformat(),
+                        }
+                    )
+                    logger.info(f"Sent sentence_chunk {next_to_send[0]} via WebSocket")
+                    next_to_send[0] += 1
+                elif done_producing.is_set() and not results and sentence_queue.empty():
+                    break
+                else:
+                    await asyncio.sleep(0.05)
 
-            if not transcript or transcript.strip() == "":
-                logger.info("Empty transcript, skipping")
-                await self._send_text_chunk(
-                    {"type": "status", "content": "No speech detected"}
-                )
-                return
+        # Start workers (3 TTS workers for parallel processing)
+        workers = [asyncio.create_task(tts_worker()) for _ in range(3)]
+        sender_task = asyncio.create_task(sender())
 
-            logger.info(f"Transcript: {transcript}")
-            await self._send_text_chunk(
-                {
-                    "type": "user_transcript",
-                    "content": transcript,
-                    "timestamp": timestamp,
-                }
-            )
+        # Signal start
+        await self.websocket_handler.websocket.send_json(
+            {"type": "ai_streaming_start", "timestamp": datetime.now().isoformat()}
+        )
 
-            # 2. Multi-Agent - Generate response
-            logger.info("Generating AI response with multi-agent...")
-            await self._send_text_chunk({"type": "status", "content": "Thinking..."})
+        # Producer: stream tokens từ multi-agent
+        async for event in self.multi_agent.process_streaming(
+            user_message=user_message,
+            scenario_title=self.scenario_title,
+            ai_role=self.ai_role,
+            user_role=self.user_role,
+            extra_info=self.extra_info,
+            conversation_history=self.conversation_history,
+        ):
+            event_type = event.get("type")
 
-            agent_result = await self._generate_ai_response(transcript)
-
-            logger.info(
-                f"Multi-Agent Result: relevant={not agent_result['is_not_relevant']}"
-            )
-
-            # 3. Handle response (relevant or not relevant)
-            if agent_result["is_not_relevant"]:
-                # Not relevant - send guidance message
-                await self._send_text_chunk(
+            if event_type == "not_relevant":
+                # Handle not relevant case
+                data = event.get("data", {})
+                await self.websocket_handler.websocket.send_json(
                     {
                         "type": "not_relevant",
-                        "message": agent_result.get("not_relevant_message", ""),
-                        "explanation": agent_result.get("explanation", ""),
-                        "guidance": agent_result.get("guidance", ""),
-                        "timestamp": datetime.utcnow().isoformat(),
+                        "message": data.get("message", ""),
+                        "explanation": data.get("explanation", ""),
+                        "guidance": data.get("guidance", ""),
+                        "timestamp": datetime.now().isoformat(),
                     }
                 )
+                done_producing.set()
+                break
 
-                # Still generate TTS for guidance message
-                guidance_text = agent_result.get(
-                    "guidance", agent_result.get("not_relevant_message", "")
-                )
-                if guidance_text:
-                    await self._run_tts_and_stream(guidance_text)
+            elif event_type == "token":
+                token = event.get("content", "")
+                full_response[0] += token
+                sentence = sentence_buffer.add(token)
+                if sentence:
+                    await sentence_queue.put((sentence_index[0], sentence))
+                    logger.info(
+                        f"Queued sentence {sentence_index[0]}: {sentence[:30]}..."
+                    )
+                    sentence_index[0] += 1
 
-                await self._send_text_chunk({"type": "status", "content": "Ready"})
-                return
+            elif event_type == "suggestion":
+                suggestion_holder[0] = event.get("content", "")
 
-            # Relevant - send AI message and suggestion
-            ai_message = agent_result["ai_message"]
-            suggestion = agent_result.get("suggestion", "")
+            elif event_type == "done":
+                # Flush remaining buffer
+                remaining = sentence_buffer.flush()
+                if remaining:
+                    await sentence_queue.put((sentence_index[0], remaining))
+                    logger.info(
+                        f"Queued final sentence {sentence_index[0]}: {remaining[:30]}..."
+                    )
+                done_producing.set()
 
-            logger.info(f"AI Message: {ai_message}")
-            if suggestion:
-                logger.info(f"Suggestion: {suggestion}")
+        # Wait for all TTS workers and sender to complete
+        await asyncio.gather(*workers, sender_task)
 
-            # Send AI response
-            await self._send_text_chunk(
+        # Update conversation history with AI message
+        if full_response[0]:
+            self.conversation_history.append(
+                {"role": "ai", "content": full_response[0]}
+            )
+
+        # Send suggestion if available
+        if suggestion_holder[0]:
+            await self.websocket_handler.websocket.send_json(
                 {
-                    "type": "ai_response",
-                    "content": ai_message,
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "type": "suggestion",
+                    "content": suggestion_holder[0],
+                    "timestamp": datetime.now().isoformat(),
                 }
             )
 
-            # 4. TTS - Convert response to speech và stream
-            logger.info("Generating speech...")
-            await self._run_tts_and_stream(ai_message)
+        # Signal end
+        await self.websocket_handler.websocket.send_json(
+            {"type": "ai_streaming_end", "timestamp": datetime.now().isoformat()}
+        )
 
-            # Send suggestion if available
-            if suggestion:
-                await self._send_text_chunk(
-                    {
-                        "type": "suggestion",
-                        "content": suggestion,
-                        "timestamp": datetime.utcnow().isoformat(),
-                    }
-                )
+        logger.info(f"Streaming completed: {sentence_index[0]} sentences")
 
-            # 5. Save to buffer để POST về backend sau
-            self.pending_logs.append(
-                {
-                    "user_transcript": transcript,
-                    "ai_text": ai_message,
-                    "suggestion": suggestion,
-                    "timestamp": timestamp,
-                    "metadata": {
-                        "audio_duration": len(audio_data)
-                        / self.config.audio_sample_rate,
-                        "is_not_relevant": agent_result.get("is_not_relevant", False),
-                    },
-                }
-            )
-
-            # 6. Publish vào Redis Queue (Worker sẽ consume và xử lý scoring)
-            # Lưu ý: audio_data là numpy array, cần convert sang bytes
-            wav_buffer = io.BytesIO()
-            audio_int16 = (audio_data * 32767).astype(np.int16)
-            sf.write(wav_buffer, audio_int16, 16000, format="WAV")
-            user_audio_bytes = wav_buffer.getvalue()
-
-            asyncio.create_task(
-                self._publish_to_redis_queue(
-                    user_audio=user_audio_bytes,
-                    user_text=transcript,
-                    ai_text=ai_message,
-                )
-            )
-
-            await self._send_text_chunk({"type": "status", "content": "Ready"})
-
-        except Exception as e:
-            logger.error(f"Error processing user speech: {e}", exc_info=True)
-            await self._send_text_chunk(
-                {"type": "error", "content": f"Error: {str(e)}"}
-            )
-        finally:
-            self._processing = False
+        # Store this turn's AI data for saving when user responds
+        self._last_ai_turn = {
+            "texts": collected_sentences,
+            "audio_bytes": collected_audio,
+        }
 
     async def _run_stt_webm(self, audio_bytes: bytes) -> str:
         """
@@ -464,101 +452,181 @@ class ConversationHandler:
             logger.error(f"STT API error: {e}", exc_info=True)
             return ""
 
-    async def _generate_ai_response(self, user_message: str) -> Dict[str, Any]:
+    async def run_tts_and_stream(self, text: str) -> tuple[list[str], list[bytes]]:
         """
-        Generate AI response sử dụng Multi-Agent system
+        Override để gửi audio qua WebSocket - STREAMING TỪNG CÂU
+        Returns (sentences, audio_bytes_list) for storage.
 
-        Args:
-            user_message: User's message
-
-        Returns:
-            Dict với keys: ai_message, suggestion, is_not_relevant, ...
+        Flow mới (BE gửi text + audio cùng lúc):
+        1. Split text thành sentences
+        2. Với mỗi sentence:
+            a. Gọi TTS cho sentence đó
+            b. Gửi sentence_chunk với text + audio_base64 → FE
+        3. FE nhận và bỏ vào queue để phát lần lượt
         """
+
+        def split_into_sentences(text: str) -> list:
+            """Split text thành các câu riêng biệt"""
+            try:
+                # Use a capture group to keep the delimiters (punctuation)
+                # Split by . ! ? followed by optional space
+                # But re.split with capture group returns [part, delimiter, part, delimiter...]
+                parts = re.split(r"([.!?]+)", text)
+
+                sentences = []
+                current_sentence = ""
+
+                for part in parts:
+                    if not part:
+                        continue
+
+                    # If part is punctuation, append to current sentence and finish it
+                    if re.match(r"^[.!?]+$", part):
+                        current_sentence += part
+                        sentences.append(current_sentence.strip())
+                        current_sentence = ""
+                    else:
+                        # If we have a pending sentence (missing punctuation?), append it first?
+                        # Actually, normally part is text.
+                        # If current_sentence is not empty (e.g. from previous text part that didn't have punctuation?)
+                        # Text: "Hello world" -> part="Hello world". cur="Hello world".
+                        # Punct: "." -> cur="Hello world.". append.
+                        # Next: " How are you" -> part=" How are you". cur=" How are you".
+                        if current_sentence:
+                            sentences.append(current_sentence.strip())
+
+                        current_sentence = part
+
+                # Append any remaining text
+                if current_sentence:
+                    sentences.append(current_sentence.strip())
+
+                # Filter empty
+                return [s for s in sentences if s]
+            except Exception as e:
+                logger.error(f"Error splitting sentences: {e}")
+                return [text]
+
+        collected_sentences: list[str] = []
+        collected_audio: list[bytes] = []
+
         try:
-            # Call multi-agent orchestrator
-            result = await self.multi_agent.process(
-                user_message=user_message,
-                scenario_title=self.scenario_title,
-                ai_role=self.ai_role,
-                user_role=self.user_role,
-                extra_info=self.extra_info,
-                conversation_history=self.conversation_history,
+            logger.info(f"Generating TTS for: {text[:50]}...")
+
+            # Split text thành sentences
+            sentences = split_into_sentences(text)
+            logger.info(f"Split result: {sentences}")
+            logger.info(f"Split into {len(sentences)} sentences")
+
+            if not sentences:
+                sentences = [text]
+
+            # Gửi signal bắt đầu streaming
+            await self.websocket_handler.websocket.send_json(
+                {
+                    "type": "ai_streaming_start",
+                    "total_sentences": len(sentences),
+                    "timestamp": datetime.now().isoformat(),
+                }
             )
 
-            # Update conversation history
-            self.conversation_history.append({"role": "user", "content": user_message})
+            all_audio_bytes = b""
 
-            if not result.is_not_relevant:
-                self.conversation_history.append(
-                    {"role": "ai", "content": result.ai_message}
+            for i, sentence in enumerate(sentences):
+                if not sentence:
+                    continue
+
+                logger.info(
+                    f"Processing sentence {i+1}/{len(sentences)}: {sentence[:30]}..."
                 )
 
-            return {
-                "ai_message": result.ai_message,
-                "suggestion": result.suggestion,
-                "is_not_relevant": result.is_not_relevant,
-                "not_relevant_message": result.not_relevant_message,
-                "explanation": result.explanation,
-                "guidance": result.guidance,
-            }
+                # 1. Generate TTS cho sentence
+                audio_bytes = await get_speech_from_text(sentence)
+                logger.info(f"TTS for sentence {i+1} returned {len(audio_bytes)} bytes")
+                all_audio_bytes += audio_bytes
+
+                # Collect for return
+                collected_sentences.append(sentence)
+                collected_audio.append(audio_bytes)
+
+                # 2. Encode audio to base64
+                audio_base64 = base64.b64encode(audio_bytes).decode("utf-8")
+
+                # 3. Gửi sentence_chunk với cả text và audio_base64
+                await self.websocket_handler.websocket.send_json(
+                    {
+                        "type": "sentence_chunk",
+                        "text": sentence,
+                        "audio_base64": audio_base64,
+                        "sentence_index": i,
+                        "total_sentences": len(sentences),
+                        "is_last": (i == len(sentences) - 1),
+                        "timestamp": datetime.now().isoformat(),
+                    }
+                )
+                logger.info(f"Sent sentence_chunk {i+1}/{len(sentences)} via WebSocket")
+
+            # Gửi signal kết thúc streaming
+            await self.websocket_handler.websocket.send_json(
+                {
+                    "type": "ai_streaming_end",
+                    "total_audio_bytes": len(all_audio_bytes),
+                    "timestamp": datetime.now().isoformat(),
+                }
+            )
+
+            logger.info(
+                f"Streaming completed: {len(sentences)} sentences, {len(all_audio_bytes)} total bytes"
+            )
+
+            return collected_sentences, collected_audio
 
         except Exception as e:
-            logger.error(f"Multi-Agent error: {e}", exc_info=True)
-            return {
-                "ai_message": "I apologize, but I encountered an error. Could you please repeat that?",
-                "suggestion": "Try to rephrase your answer.",
-                "is_not_relevant": False,
-            }
-
-    async def _run_tts_and_stream(self, text: str):
-        """
-        Generate TTS và stream audio về client sử dụng TTS API
-        Sẽ được override trong conversation_controller để gửi qua WebSocket
-
-        Args:
-            text: Text to convert to speech
-        """
-        try:
-            logger.info(f"Starting TTS generation for text: {text[:50]}...")
-            # Call TTS API
-            logger.info("Calling TTS API...")
-            audio_bytes = await get_speech_from_text(text)
-            logger.info(f"TTS API returned {len(audio_bytes)} bytes")
-
-            # Send audio via WebSocket handler
-            if self.websocket_handler:
-                await self.websocket_handler.send_audio(audio_bytes)
-                logger.info("Audio sent via WebSocket handler")
-            else:
-                logger.warning("WebSocket handler not set, cannot send audio")
-
-        except Exception as e:
-            logger.error(f"TTS API error: {e}", exc_info=True)
-            raise  # Re-raise để caller biết có lỗi
+            logger.exception(f"TTS streaming error: {e}", exc_info=True)
+            raise
 
     async def _send_text_chunk(self, data: Dict[str, Any]):
-        """
-        Send text chunk qua WebSocket handler
-        Sẽ được override trong conversation_controller để gửi qua WebSocket
-
-        Args:
-            data: Dictionary to send as JSON
-        """
-        if not self.websocket_handler:
-            logger.warning(
-                f"WebSocket handler not set, cannot send text chunk: {data.get('type')}"
+        """Override để gửi text qua WebSocket"""
+        msg_type = data.get("type")
+        if msg_type == "ai_response":
+            # Skip sending full text, rely on run_tts_via_ws to stream sentences
+            logger.info(
+                "Skipping full ai_response text, waiting for TTS streaming sentences"
             )
-            return
-
-        try:
-            await self.websocket_handler.send_text(
-                data.get("content", ""),
-                data.get("type", "ai_response"),
-                data.get("timestamp"),
+        elif msg_type == "user_transcript":
+            await self.websocket_handler.websocket.send_json(
+                {
+                    "type": "transcript",
+                    "content": data.get("content", ""),
+                    "timestamp": data.get("timestamp", datetime.now().isoformat()),
+                }
             )
-            logger.info(f"Sent text chunk via WebSocket: {data.get('type')}")
-        except Exception as e:
-            logger.error(f"Error sending text chunk: {e}", exc_info=True)
+        elif msg_type == "status":
+            await self.websocket_handler.websocket.send_json(
+                {
+                    "type": "status",
+                    "content": data.get("content", ""),
+                    "timestamp": datetime.now().isoformat(),
+                }
+            )
+        elif msg_type == "not_relevant":
+            await self.websocket_handler.websocket.send_json(
+                {
+                    "type": "not_relevant",
+                    "message": data.get("message", ""),
+                    "explanation": data.get("explanation", ""),
+                    "guidance": data.get("guidance", ""),
+                    "timestamp": data.get("timestamp", datetime.now().isoformat()),
+                }
+            )
+        elif msg_type == "suggestion":
+            await self.websocket_handler.websocket.send_json(
+                {
+                    "type": "suggestion",
+                    "content": data.get("content", ""),
+                    "timestamp": data.get("timestamp", datetime.now().isoformat()),
+                }
+            )
 
     async def _generate_and_send_opening_message(self):
         """
@@ -589,9 +657,18 @@ class ConversationHandler:
             )
             logger.info("Text chunk sent")
 
-            # Generate TTS and stream audio
+            # Generate TTS and stream audio - capture for storage
             logger.info("Starting TTS generation and streaming...")
-            await self._run_tts_and_stream(opening_message)
+            sentences, audio_list = await self.run_tts_and_stream(opening_message)
+
+            # Store in _last_ai_turn for saving when user responds
+            self._last_ai_turn = {
+                "texts": sentences,
+                "audio_bytes": audio_list,
+            }
+            logger.info(
+                f"Stored opening message in _last_ai_turn: {len(sentences)} sentences"
+            )
 
             logger.info("Opening message sent successfully")
 
@@ -602,8 +679,8 @@ class ConversationHandler:
         self,
         user_audio: Optional[bytes] = None,
         user_text: Optional[str] = None,
-        ai_audio: Optional[bytes] = None,
-        ai_text: Optional[str] = None,
+        ai_audio: Optional[list[bytes]] = None,
+        ai_text: Optional[list[str]] = None,
     ):
         """
         Gửi conversation message vào Celery task queue.
@@ -616,66 +693,29 @@ class ConversationHandler:
         try:
             # Encode audio to base64 để gửi qua Celery (JSON serializable)
             user_audio_b64 = None
-            ai_audio_b64 = None
+            ai_audio_b64_list = None
 
             if user_audio:
                 user_audio_b64 = base64.b64encode(user_audio).decode("utf-8")
             if ai_audio:
-                ai_audio_b64 = base64.b64encode(ai_audio).decode("utf-8")
+                # List of audio bytes → list of base64 strings
+                ai_audio_b64_list = [
+                    base64.b64encode(audio).decode("utf-8") for audio in ai_audio
+                ]
 
             # Gửi task vào Celery queue
             task = process_conversation_message.delay(
                 session_id=self.session_id,
                 user_text=user_text or "",
-                ai_text=ai_text or "",
+                ai_text=ai_text or [],
                 user_audio_b64=user_audio_b64,
-                ai_audio_b64=ai_audio_b64,
+                ai_audio_b64=ai_audio_b64_list,
                 timestamp=datetime.now().isoformat(),
             )
 
             logger.info(f"📤 Sent Celery task {task.id} for session {self.session_id}")
         except Exception as e:
             logger.error(f"Failed to send Celery task: {e}", exc_info=True)
-            # Fallback: lưu vào pending_logs
-            self.pending_logs.append(
-                {
-                    "user_transcript": user_text,
-                    "ai_text": ai_text,
-                    "timestamp": datetime.now().isoformat(),
-                    "metadata": {"celery_failed": True},
-                }
-            )
-
-    async def _flush_logs_to_backend(self):
-        """POST pending logs về backend (fallback khi Redis không hoạt động)"""
-        if not self.pending_logs:
-            return
-
-        logs_to_send = self.pending_logs.copy()
-        self.pending_logs.clear()
-
-        try:
-            async with httpx.AsyncClient(
-                timeout=self.config.backend_timeout_seconds
-            ) as client:
-                for log in logs_to_send:
-                    response = await client.post(
-                        f"{self.config.backend_api_url}/api/save_chat", json=log
-                    )
-                    response.raise_for_status()
-                    logger.info(f"Saved chat log to backend: {response.status_code}")
-
-        except Exception as e:
-            logger.error(f"Failed to save logs to backend: {e}", exc_info=True)
-            # Re-add logs to pending nếu failed
-            self.pending_logs.extend(logs_to_send)
 
     async def cleanup(self):
-        """Cleanup resources"""
-        logger.info("Cleaning up ConversationHandler")
-
-        # Flush any pending logs
-        await self._flush_logs_to_backend()
-
-        # No models to unload (using APIs)
         logger.info("ConversationHandler cleaned up")

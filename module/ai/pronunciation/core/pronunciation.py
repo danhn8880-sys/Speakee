@@ -291,15 +291,15 @@ class Pronunciation(BaseAudioAssessor):
             
             if err_type == 'substitute':
                 error_by_word[word_name].append(
-                    f"âm /{ref_phonemes}/ bị phát âm thành /{hyp_phonemes}/"
+                    f"bạn đã phát âm /{ref_phonemes}/ thành âm /{hyp_phonemes}/"
                 )
             elif err_type == 'delete':
                 error_by_word[word_name].append(
-                    f"bạn đã bỏ quên (delete) âm /{ref_phonemes}/"
+                    f"bạn đã thiếu âm /{ref_phonemes}/"
                 )
             elif err_type == 'insert':
                 error_by_word[word_name].append(
-                    f"bạn đã thêm (insert) âm /{hyp_phonemes}/"
+                    f"bạn đã thêm âm /{hyp_phonemes}/"
                 )
         
         # Tạo dict kết quả với key là từ, value là mô tả lỗi

@@ -25,8 +25,8 @@ if command -v mc > /dev/null 2>&1; then
     # Set public download policy for scenario-images
     mc anonymous set download myminio/scenario-images
     
-    # Set public download policy for pronunciation audio files
-    mc anonymous set download myminio/audio-files/pronunciation
+    # Set public download policy for audio-files bucket (all audio)
+    mc anonymous set download myminio/audio-files
     
     echo "✅ Buckets created and policies set!"
 else

@@ -102,7 +102,7 @@ class FluencyVAD:
 
         # Normalize điểm 0 - 100
         score = 100 - (pause_ratio * 100 * 1.8)
-        score = max(0, min(100, score))/10
+        score = max(0, min(100, score))
 
         return {
             "total_silence_sec": round(total_silence, 3),

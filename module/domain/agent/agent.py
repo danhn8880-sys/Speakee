@@ -1,10 +1,11 @@
-from typing import Any, Dict, List, Optional, Union, Type
+from typing import Any, AsyncIterator, Dict, List, Optional, Union, Type
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from pydantic import BaseModel
 from module.utils.log import setup_logger
 
 logger = setup_logger(__name__)
+
 
 class Agent:
     def __init__(
@@ -28,7 +29,9 @@ class Agent:
         )
 
     @staticmethod
-    def _build_content(user_prompt: Union[str, List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
+    def _build_content(
+        user_prompt: Union[str, List[Dict[str, Any]]],
+    ) -> List[Dict[str, Any]]:
         if isinstance(user_prompt, str):
             return [{"type": "text", "text": user_prompt}]
         return user_prompt
@@ -79,7 +82,11 @@ class Agent:
         history.append(ai_msg)
 
         rounds = 0
-        name_to_tool = {getattr(t, "name", getattr(t, "name", None)) or getattr(t, "__name__", ""): t for t in (tools or [])}
+        name_to_tool = {
+            getattr(t, "name", getattr(t, "name", None))
+            or getattr(t, "__name__", ""): t
+            for t in (tools or [])
+        }
 
         while getattr(ai_msg, "tool_calls", None) and rounds < max_tool_rounds:
             tool_msgs: List[ToolMessage] = []
@@ -89,7 +96,13 @@ class Agent:
                 tool_id = tc.get("id")
                 tool_obj = name_to_tool.get(name)
                 if tool_obj is None:
-                    tool_msgs.append(ToolMessage(content=f"Unknown tool: {name}", name=name or "unknown", tool_call_id=tool_id))
+                    tool_msgs.append(
+                        ToolMessage(
+                            content=f"Unknown tool: {name}",
+                            name=name or "unknown",
+                            tool_call_id=tool_id,
+                        )
+                    )
                     continue
                 try:
                     if hasattr(tool_obj, "ainvoke"):
@@ -100,7 +113,9 @@ class Agent:
                         result = tool_obj(**args)
                 except Exception as e:
                     result = f"Tool execution error: {e}"
-                tool_msgs.append(ToolMessage(content=str(result), name=name, tool_call_id=tool_id))
+                tool_msgs.append(
+                    ToolMessage(content=str(result), name=name, tool_call_id=tool_id)
+                )
 
             history.extend(tool_msgs)
             ai_msg = await llm.ainvoke(history)
@@ -113,31 +128,62 @@ class Agent:
         final = await final_llm.ainvoke(history)
         return final if response_schema else getattr(final, "content", final)
 
+    async def astream_generate(
+        self,
+        *,
+        system_prompt: Optional[str] = None,
+        user_prompt: Union[str, List[Dict[str, Any]]],
+    ) -> AsyncIterator[str]:
+        """
+        Stream tokens từ LLM.
+
+        Note: Không hỗ trợ tools và response_schema trong streaming mode.
+
+        Args:
+            system_prompt: System prompt
+            user_prompt: User prompt
+
+        Yields:
+            Tokens as strings
+        """
+        messages: List[Any] = []
+        if system_prompt:
+            messages.append(SystemMessage(content=system_prompt))
+        messages.append(HumanMessage(content=self._build_content(user_prompt)))
+
+        async for chunk in self.model.astream(messages):
+            content = getattr(chunk, "content", None)
+            if content:
+                yield content
+
 
 import datetime
 from langchain_core.tools import tool
 import asyncio
 
+
 class ResponseFormat(BaseModel):
     answer: str
     question: str
+
 
 @tool
 def now_iso():
     """Get the current time in ISO format"""
     return datetime.datetime.now().isoformat()
 
+
 async def main():
     client = Agent()
-    
+
     res = await client.generate(
-      system_prompt="Bạn là một trợ lý tư vấn viên hữu ích và chính xác.",
-      user_prompt="Bây giờ là mấy giờ và ngày mấy?",
-      response_schema=ResponseFormat,
-      tools=[now_iso],
+        system_prompt="Bạn là một trợ lý tư vấn viên hữu ích và chính xác.",
+        user_prompt="Bây giờ là mấy giờ và ngày mấy?",
+        response_schema=ResponseFormat,
+        tools=[now_iso],
     )
     print(res)
+
+
 if __name__ == "__main__":
     asyncio.run(main())
-
-

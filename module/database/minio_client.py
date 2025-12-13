@@ -249,34 +249,25 @@ class MinioClient:
         expiry_seconds: Optional[int] = None,
     ) -> str:
         """
-        Tạo presigned URL để truy cập audio file.
+        Tạo public URL để truy cập audio file (không hết hạn).
 
         Args:
             object_name: Tên object trên MinIO
             bucket_name: Tên bucket (default: audio-files)
-            expiry_seconds: Thời gian hết hạn URL (giây, default: 3600)
+            expiry_seconds: Không sử dụng (giữ để tương thích)
 
         Returns:
-            str: Presigned URL
-
-        Raises:
-            S3Error: Nếu có lỗi khi tạo URL
+            str: Public URL
         """
-
         bucket = bucket_name or settings.MINIO_AUDIO_BUCKET
-        expiry = expiry_seconds or settings.PRESIGNED_URL_EXPIRY
 
-        try:
-            url = self.client.presigned_get_object(
-                bucket_name=bucket,
-                object_name=object_name,
-                expires=timedelta(seconds=expiry),
-            )
-            logger.debug(f"Generated presigned URL for: {object_name}")
-            return url
-        except S3Error as e:
-            logger.error(f"❌ Error generating presigned URL for {object_name}: {e}")
-            raise
+        # Return public URL (no expiry) - bucket must be set to public
+        internal_url = f"{settings.MINIO_PUBLIC_URL}/{bucket}/{object_name}"
+        public_url = internal_url.replace(
+            f"http://{settings.MINIO_ENDPOINT}", settings.MINIO_PUBLIC_URL
+        )
+        logger.debug(f"Generated public URL for: {object_name}")
+        return public_url
 
     def delete_audio(self, object_name: str, bucket_name: Optional[str] = None) -> bool:
         """

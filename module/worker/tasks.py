@@ -19,15 +19,15 @@ from typing import Optional
 from celery import Celery
 from loguru import logger
 
+from module.database.minio_client import MinioClient
 from module.database.postgre.database import SessionLocal
 from module.database.postgre.tables import Sentence
-from module.database.minio_client import MinioClient
 
 # Add project root để import modules
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
-from settings import settings
 from module.domain.feedback.feedback_pipeline import FeedbackPipeline
+from settings import settings
 
 # ========================================
 # CELERY APP CONFIGURATION
@@ -87,9 +87,9 @@ def process_conversation_message(
     self,
     session_id: int,
     user_text: str,
-    ai_text: str,
+    ai_text: list[str],
     user_audio_b64: Optional[str] = None,
-    ai_audio_b64: Optional[str] = None,
+    ai_audio_b64: Optional[list[str]] = None,
     timestamp: Optional[str] = None,
 ):
     """
@@ -102,9 +102,9 @@ def process_conversation_message(
     Args:
         session_id: ID của session
         user_text: Text đã STT từ user
-        ai_text: Text response từ AI
+        ai_text: List of AI text sentences (from previous turn)
         user_audio_b64: Base64 encoded user audio
-        ai_audio_b64: Base64 encoded AI audio
+        ai_audio_b64: List of base64 encoded AI audio (from previous turn)
         timestamp: Timestamp của message
     """
     logger.info(f"📨 Processing conversation for session {session_id}")
@@ -113,7 +113,7 @@ def process_conversation_message(
 
     # 1. Decode audio từ base64
     user_audio = None
-    ai_audio = None
+    ai_audio_list: list[bytes] = []
 
     if user_audio_b64:
         try:
@@ -123,11 +123,13 @@ def process_conversation_message(
             logger.error(f"Failed to decode user audio: {e}")
 
     if ai_audio_b64:
-        try:
-            ai_audio = base64.b64decode(ai_audio_b64)
-            logger.info(f"Decoded AI audio: {len(ai_audio)} bytes")
-        except Exception as e:
-            logger.error(f"Failed to decode AI audio: {e}")
+        for i, audio_b64 in enumerate(ai_audio_b64):
+            try:
+                audio_bytes = base64.b64decode(audio_b64)
+                ai_audio_list.append(audio_bytes)
+                logger.info(f"Decoded AI audio [{i}]: {len(audio_bytes)} bytes")
+            except Exception as e:
+                logger.error(f"Failed to decode AI audio [{i}]: {e}")
 
     # 2. Scoring với FeedbackPipeline
     feedback_result = None
@@ -152,7 +154,7 @@ def process_conversation_message(
 
     # 3. Upload audio to MinIO
     user_audio_url = None
-    ai_audio_url = None
+    ai_audio_urls: list[str] = []
     minio_client = get_minio_client()
 
     if minio_client:
@@ -160,30 +162,32 @@ def process_conversation_message(
 
         if user_audio:
             try:
-                object_name = f"sessions/{session_id}/user_{ts}.wav"
+                object_name = f"sessions/{session_id}/user_{ts}.webm"
                 minio_client.upload_audio(user_audio, object_name)
                 user_audio_url = minio_client.get_presigned_url(object_name)
                 logger.info(f"✅ Uploaded user audio: {object_name}")
             except Exception as e:
                 logger.error(f"❌ Failed to upload user audio: {e}")
 
-        if ai_audio:
+        # Upload each AI audio and collect URLs
+        for i, audio_bytes in enumerate(ai_audio_list):
             try:
-                object_name = f"sessions/{session_id}/ai_{ts}.wav"
-                minio_client.upload_audio(ai_audio, object_name)
-                ai_audio_url = minio_client.get_presigned_url(object_name)
-                logger.info(f"✅ Uploaded AI audio: {object_name}")
+                object_name = f"sessions/{session_id}/ai_{ts}_{i}.wav"
+                minio_client.upload_audio(audio_bytes, object_name)
+                url = minio_client.get_presigned_url(object_name)
+                ai_audio_urls.append(url)
+                logger.info(f"✅ Uploaded AI audio [{i}]: {object_name}")
             except Exception as e:
-                logger.error(f"❌ Failed to upload AI audio: {e}")
+                logger.error(f"❌ Failed to upload AI audio [{i}]: {e}")
 
     # 4. Save to PostgreSQL
     try:
         save_to_database(
             session_id=session_id,
             user_content=user_text,
-            ai_content=ai_text,
+            ai_contents=ai_text,
             user_audio_url=user_audio_url,
-            ai_audio_url=ai_audio_url,
+            ai_audio_urls=ai_audio_urls,
             feedback_result=feedback_result,
         )
         logger.info(f"✅ Saved to database for session {session_id}")
@@ -196,7 +200,7 @@ def process_conversation_message(
         "status": "success",
         "session_id": session_id,
         "user_audio_url": user_audio_url,
-        "ai_audio_url": ai_audio_url,
+        "ai_audio_urls": ai_audio_urls,
         "has_feedback": feedback_result is not None,
     }
 
@@ -204,14 +208,13 @@ def process_conversation_message(
 def save_to_database(
     session_id: int,
     user_content: str,
-    ai_content: str,
+    ai_contents: list[str],
     user_audio_url: Optional[str],
-    ai_audio_url: Optional[str],
+    ai_audio_urls: list[str],
     feedback_result,
 ):
     """Lưu sentence và feedback vào PostgreSQL (Celery context)"""
     # Dùng SessionLocal thay vì fastapi_sqlalchemy.db vì worker chạy ngoài FastAPI context
-    
 
     # Prepare feedback data
     pronunciation_feedback = None
@@ -226,13 +229,21 @@ def save_to_database(
         if hasattr(feedback_result, "accuracy") and feedback_result.accuracy:
             accuracy_feedback = feedback_result.accuracy.model_dump()
 
-    # Create sentence record
+    # Create Message objects for the new schema
+    # user_content is a single Message object
+    user_message = {"content": user_content, "audio_url": user_audio_url or ""}
+
+    # ai_content is a List[Message] - pair text with audio URL
+    ai_messages = []
+    for i, text in enumerate(ai_contents):
+        audio_url = ai_audio_urls[i] if i < len(ai_audio_urls) else ""
+        ai_messages.append({"content": text, "audio_url": audio_url})
+
+    # Create sentence record with new schema
     sentence = Sentence(
         session_id=session_id,
-        user_content=user_content,
-        ai_content=ai_content,
-        user_audio_url=user_audio_url,
-        ai_audio_url=ai_audio_url,
+        user_content=user_message,
+        ai_content=ai_messages,
         pronunciation_feedback=pronunciation_feedback,
         fluency_feedback=fluency_feedback,
         accuracy_feedback=accuracy_feedback,
