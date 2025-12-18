@@ -206,11 +206,17 @@ def get_all_sessions(auth_id: int):
                 count_pronunciation = 0
                 total_accuracy = 0
                 count_accuracy = 0
+                total_development = 0
+                count_development = 0
+                total_vocabulary = 0
+                count_vocabulary = 0
 
                 for s in sentences:
                     p_feedback = s.pronunciation_feedback
                     f_feedback = s.fluency_feedback
                     a_feedback = s.accuracy_feedback
+                    d_feedback = s.development_feedback
+                    v_feedback = s.vocabulary_feedback
 
                     # Aggregate pronunciation scores
                     if (
@@ -260,6 +266,38 @@ def get_all_sessions(auth_id: int):
                         total_accuracy += a_feedback["score"]
                         count_accuracy += 1
 
+                    # Aggregate development scores
+                    if (
+                        d_feedback
+                        and hasattr(d_feedback, "score")
+                        and d_feedback.score is not None
+                    ):
+                        total_development += d_feedback.score
+                        count_development += 1
+                    elif (
+                        d_feedback
+                        and isinstance(d_feedback, dict)
+                        and "score" in d_feedback
+                    ):
+                        total_development += d_feedback["score"]
+                        count_development += 1
+
+                    # Aggregate vocabulary scores (already 0-100)
+                    if (
+                        v_feedback
+                        and hasattr(v_feedback, "score")
+                        and v_feedback.score is not None
+                    ):
+                        total_vocabulary += v_feedback.score
+                        count_vocabulary += 1
+                    elif (
+                        v_feedback
+                        and isinstance(v_feedback, dict)
+                        and "score" in v_feedback
+                    ):
+                        total_vocabulary += v_feedback["score"]
+                        count_vocabulary += 1
+
                 # Calculate averages
                 avg_fluency = total_fluency / count_fluency if count_fluency > 0 else 0
                 avg_pronunciation = (
@@ -270,10 +308,31 @@ def get_all_sessions(auth_id: int):
                 avg_accuracy = (
                     total_accuracy / count_accuracy if count_accuracy > 0 else 0
                 )
+                avg_development = (
+                    total_development / count_development
+                    if count_development > 0
+                    else 0
+                )
+                avg_vocabulary = (
+                    total_vocabulary / count_vocabulary if count_vocabulary > 0 else 0
+                )
 
-                if avg_fluency or avg_pronunciation or avg_accuracy:
+                if (
+                    avg_fluency
+                    or avg_pronunciation
+                    or avg_accuracy
+                    or avg_development
+                    or avg_vocabulary
+                ):
+                    # Calculate overall score with weights (same as FeedbackPipeline)
+                    # pronunciation: 25%, fluency: 20%, accuracy: 25%, development: 15%, vocabulary: 15%
                     overall_score = round(
-                        (avg_fluency + avg_pronunciation + avg_accuracy) / 3, 1
+                        avg_pronunciation * 0.25
+                        + avg_fluency * 0.20
+                        + avg_accuracy * 0.25
+                        + avg_development * 0.15
+                        + avg_vocabulary * 0.15,
+                        1,
                     )
 
             detailed_session = SessionWithDetailsResponse(
@@ -286,6 +345,11 @@ def get_all_sessions(auth_id: int):
                 overall_score=overall_score,
             )
             detailed_sessions.append(detailed_session)
+
+        # Sort by most recent first (use last_active, fallback to start_time)
+        detailed_sessions.sort(
+            key=lambda s: s.last_active or s.start_time, reverse=True
+        )
 
         return MessageResponse(
             status_code=200,
@@ -481,6 +545,42 @@ def get_accuracy_comment(score: int) -> str:
     return comments.get(clamped_score, comments[5])
 
 
+def get_development_comment(score: int) -> str:
+    """Return development comment based on score (1-10)."""
+    comments = {
+        1: "Bạn chỉ trả lời rất ngắn gọn, chưa phát triển ý tưởng.",
+        2: "Bạn trả lời ngắn và cần rất nhiều gợi ý để duy trì hội thoại.",
+        3: "Bạn trả lời đơn giản, thỉnh thoảng phát triển ý nhưng còn hạn chế.",
+        4: "Bạn có cố gắng phát triển ý nhưng còn cần nhiều hỗ trợ.",
+        5: "Bạn phát triển được một số ý tưởng nhưng còn thiếu chi tiết.",
+        6: "Bạn phát triển ý khá tốt, đôi lúc cần gợi ý để mở rộng.",
+        7: "Bạn phát triển ý tốt với ví dụ và lý do rõ ràng.",
+        8: "Bạn phát triển ý tự nhiên, có chiều sâu và ít cần hỗ trợ.",
+        9: "Bạn phát triển ý xuất sắc với nhiều chi tiết và ví dụ cụ thể.",
+        10: "Bạn phát triển ý rất tự nhiên, sâu sắc và duy trì hội thoại tốt.",
+    }
+    # Clamp score to 1-10 range
+    clamped_score = max(1, min(10, score))
+    return comments.get(clamped_score, comments[5])
+
+
+def get_vocabulary_comment(score: int) -> str:
+    """Return vocabulary comment based on score (0-100)."""
+    comments = {
+        1: "Bạn chỉ sử dụng từ vựng rất hạn chế và lặp lại, gặp khó khăn ngay cả với chủ đề cơ bản.",
+        2: "Bạn sử dụng từ vựng cực kỳ hạn chế và lặp lại nhiều, chỉ nói được những điều rất đơn giản.",
+        3: "Bạn chỉ có thể nói về những sự việc cơ bản với vốn từ hạn chế.",
+        4: "Bạn sử dụng vốn từ hạn chế, chủ yếu là từ cơ bản và đôi khi lặp lại.",
+        5: "Bạn có thể nói về những sự việc đơn giản với một lượng từ vựng nhất định.",
+        6: "Bạn sử dụng hầu hết từ vựng đúng và có thể bày tỏ ý kiến về chủ đề đơn giản.",
+        7: "Bạn sử dụng từ vựng đúng với phạm vi hợp lý, có thể thảo luận nhiều chủ đề khác nhau.",
+        8: "Bạn sử dụng vốn từ phong phú và chính xác trong nhiều ngữ cảnh khác nhau.",
+        9: "Bạn sử dụng vốn từ rộng và có thể dùng từ với độ chính xác cao trong nhiều chủ đề.",
+        10: "Bạn sử dụng vốn từ rất phong phú, đa dạng và có thể diễn đạt tinh tế với độ chính xác cao.",
+    }
+    return comments.get(score // 10, comments[1])
+
+
 def get_session_feedback(id: int, auth_id: int):
     try:
         user_id = user_repository.get_user_id_by_auth_id(auth_id)
@@ -504,12 +604,18 @@ def get_session_feedback(id: int, auth_id: int):
         count_pronunciation = 0
         total_accuracy = 0
         count_accuracy = 0
+        total_development = 0
+        count_development = 0
+        total_vocabulary = 0
+        count_vocabulary = 0
 
         for s in sentences:
             # Map feedback to Pydantic models (JSONB dicts form DB)
             p_feedback = s.pronunciation_feedback
             f_feedback = s.fluency_feedback
             a_feedback = s.accuracy_feedback
+            d_feedback = s.development_feedback
+            v_feedback = s.vocabulary_feedback
 
             # Aggregate scores
             if (
@@ -545,6 +651,29 @@ def get_session_feedback(id: int, auth_id: int):
                 total_accuracy += a_feedback["score"]
                 count_accuracy += 1
 
+            if (
+                d_feedback
+                and hasattr(d_feedback, "score")
+                and d_feedback.score is not None
+            ):
+                total_development += d_feedback.score
+                count_development += 1
+            elif d_feedback and isinstance(d_feedback, dict) and "score" in d_feedback:
+                total_development += d_feedback["score"]
+                count_development += 1
+
+            # Aggregate vocabulary scores (already 0-100)
+            if (
+                v_feedback
+                and hasattr(v_feedback, "score")
+                and v_feedback.score is not None
+            ):
+                total_vocabulary += v_feedback.score
+                count_vocabulary += 1
+            elif v_feedback and isinstance(v_feedback, dict) and "score" in v_feedback:
+                total_vocabulary += v_feedback["score"]
+                count_vocabulary += 1
+
             sentence_details.append(
                 SentenceDetail(
                     id=s.id,
@@ -553,6 +682,8 @@ def get_session_feedback(id: int, auth_id: int):
                     pronunciation_feedback=p_feedback,
                     fluency_feedback=f_feedback,
                     accuracy_feedback=a_feedback,
+                    development_feedback=d_feedback,
+                    vocabulary_feedback=v_feedback,
                 )
             )
 
@@ -562,21 +693,36 @@ def get_session_feedback(id: int, auth_id: int):
             total_pronunciation / count_pronunciation if count_pronunciation > 0 else 0
         )
         avg_accuracy = total_accuracy / count_accuracy if count_accuracy > 0 else 0
+        avg_development = (
+            total_development / count_development if count_development > 0 else 0
+        )
+        avg_vocabulary = (
+            total_vocabulary / count_vocabulary if count_vocabulary > 0 else 0
+        )
+
+        # Calculate overall score with weights (same as FeedbackPipeline)
+        # pronunciation: 25%, fluency: 20%, accuracy: 25%, development: 15%, vocabulary: 15%
         overall_score = (
-            (avg_fluency + avg_pronunciation + avg_accuracy) / 3
-            if (avg_fluency or avg_pronunciation or avg_accuracy)
-            else 0
+            avg_pronunciation * 0.25
+            + avg_fluency * 0.20
+            + avg_accuracy * 0.25
+            + avg_development * 0.15
+            + avg_vocabulary * 0.15
         )
 
         # Round scores for comments (use integer for lookup)
         rounded_fluency = round(avg_fluency)
         rounded_pronunciation = round(avg_pronunciation)
         rounded_accuracy = round(avg_accuracy)
+        rounded_development = round(avg_development)
+        rounded_vocabulary = round(avg_vocabulary)
 
         feedback_response = SessionFeedbackResponse(
             fluency_comment=get_fluency_comment(rounded_fluency),
             pronunciation_comment=get_pronunciation_comment(rounded_pronunciation),
             accuracy_comment=get_accuracy_comment(rounded_accuracy),
+            development_comment=get_development_comment(rounded_development),
+            vocabulary_comment=get_vocabulary_comment(rounded_vocabulary),
             session_id=session.id,
             scenario_id=session.scenario_id,
             start_time=session.start_time,
@@ -585,6 +731,8 @@ def get_session_feedback(id: int, auth_id: int):
             fluency_score=round(avg_fluency, 1),
             pronunciation_score=round(avg_pronunciation, 1),
             accuracy_score=round(avg_accuracy, 1),
+            development_score=round(avg_development, 1),
+            vocabulary_score=round(avg_vocabulary, 1),
             sentences=sentence_details,
         )
 

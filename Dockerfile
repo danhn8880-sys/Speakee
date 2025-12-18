@@ -62,6 +62,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Install runtime dependencies (PostgreSQL client libraries và gosu để switch user)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
+    libsndfile1 \
+    ffmpeg \
     gosu \
     && rm -rf /var/lib/apt/lists/*
 

@@ -53,6 +53,8 @@ from module.schema.feedback import (
     PronunciationFeedback,
     FluencyFeedback,
     AccuracyFeedback,
+    DevelopmentFeedback,
+    VocabularyFeedback,
 )
 
 
@@ -63,6 +65,8 @@ class SentenceDetail(BaseModel):
     pronunciation_feedback: Optional[PronunciationFeedback] = None
     fluency_feedback: Optional[FluencyFeedback] = None
     accuracy_feedback: Optional[AccuracyFeedback] = None
+    development_feedback: Optional[DevelopmentFeedback] = None
+    vocabulary_feedback: Optional[VocabularyFeedback] = None
 
 
 class SessionFeedbackResponse(BaseModel):
@@ -76,10 +80,14 @@ class SessionFeedbackResponse(BaseModel):
     fluency_score: float = 0
     pronunciation_score: float = 0
     accuracy_score: float = 0
+    development_score: float = 0
+    vocabulary_score: float = 0
 
     fluency_comment: str
     pronunciation_comment: str
     accuracy_comment: str
+    development_comment: str
+    vocabulary_comment: str
 
     sentences: List[SentenceDetail]
 

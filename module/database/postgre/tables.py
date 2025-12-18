@@ -11,6 +11,8 @@ from module.schema.feedback import (
     AccuracyFeedback,
     FluencyFeedback,
     PronunciationFeedback,
+    DevelopmentFeedback,
+    VocabularyFeedback,
 )
 
 from .database import Base
@@ -127,3 +129,5 @@ class Sentence(BareBaseModel):
     )
     fluency_feedback: Mapped[Optional[FluencyFeedback]] = mapped_column(JSONB)
     accuracy_feedback: Mapped[Optional[AccuracyFeedback]] = mapped_column(JSONB)
+    development_feedback: Mapped[Optional[DevelopmentFeedback]] = mapped_column(JSONB)
+    vocabulary_feedback: Mapped[Optional[VocabularyFeedback]] = mapped_column(JSONB)

@@ -6,6 +6,8 @@ from module.schema.feedback import (
     PronunciationFeedback,
     FluencyFeedback,
     AccuracyFeedback,
+    DevelopmentFeedback,
+    VocabularyFeedback,
 )
 
 
@@ -34,5 +36,7 @@ class SentenceResponse(BaseModel):
     pronunciation_feedback: Optional[PronunciationFeedback] = None
     fluency_feedback: Optional[FluencyFeedback] = None
     accuracy_feedback: Optional[AccuracyFeedback] = None
+    development_feedback: Optional[DevelopmentFeedback] = None
+    vocabulary_feedback: Optional[VocabularyFeedback] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None

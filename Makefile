@@ -4,7 +4,7 @@
 .PHONY: docker-buildx-prepare docker-buildx-clean docker-buildx-reset
 .PHONY: docker-clean docker-clean-all docker-check-space docker-prune
 .PHONY: migration-create migration-upgrade migration-downgrade migration-history migration-current migration-revision migration-stamp
-.PHONY: worker
+.PHONY: worker stop-tts start-dev-tts start-pro-tts
 
 # Use bash for better compatibility
 SHELL := /bin/bash
@@ -322,6 +322,15 @@ docker-prune:
 	else \
 		echo "Cancelled."; \
 	fi
+
+stop-tts:
+	docker stop ai-tts
+
+start-dev-tts: 
+	cd module/ai/tts/chatterbox && source .venv/bin/activate && python tts_api.py
+
+start-pro-tts:
+	docker start ai-tts
 
 # Default target
 .DEFAULT_GOAL := help

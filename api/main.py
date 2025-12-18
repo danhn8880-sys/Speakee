@@ -9,6 +9,7 @@ import fastapi
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from fastapi_sqlalchemy import DBSessionMiddleware
 
 from api.controller.route import app_router
@@ -49,14 +50,6 @@ app = FastAPI(
 router = APIRouter(prefix=f"{settings.API_PREFIX}")
 
 app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[str(origin) for origin in settings.BACKEND_CORS_ORIGINS],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-app.add_middleware(
     AuthMiddleware,
     exempt_paths={
         f"{settings.API_PREFIX}/",
@@ -89,6 +82,9 @@ def root():
 
 app.include_router(router)
 app.include_router(app_router, prefix=f"{settings.API_PREFIX}")
+
+# Mount static files
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 app.add_exception_handler(HTTPException, http_exception_handler)
 app.add_exception_handler(RequestValidationError, http_exception_handler)

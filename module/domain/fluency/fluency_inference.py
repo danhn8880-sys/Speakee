@@ -65,11 +65,45 @@ class FluencyVAD:
         return [self.log_short_time_energy(f) for f in frames]
 
     # ------------------------------
-    # 4. Xác định speech / silence
+    # 4. Xác định speech / silence (detect real pauses)
     # ------------------------------
     def classify_frames(self, energies):
-        return [1 if e > self.ste_threshold_db else 0 for e in energies]
-        # 1 = speech, 0 = silence
+        """
+        Phát hiện pauses thực sự bằng cách so sánh với mức speech trung bình.
+        Silence = frames có energy thấp hơn đáng kể so với mức speech.
+        
+        Logic:
+        1. Tính mức speech trung bình (dùng median để loại outliers)
+        2. Threshold = speech_level - 15dB (silence phải thấp hơn speech ít nhất 15dB)
+        3. Đảm bảo threshold không quá thấp (min = -40dB)
+        """
+        if not energies:
+            return []
+        
+        energies_array = np.array(energies)
+        
+        # Tính mức speech trung bình (dùng percentile 75 để lấy mức speech thực)
+        # Vì speech thường có energy cao hơn silence
+        speech_level = np.percentile(energies_array, 75)
+        
+        # Threshold = speech_level - 15dB
+        # Một pause thực sự phải có energy thấp hơn speech ít nhất 15dB
+        dynamic_threshold = speech_level - 15
+        
+        # Đảm bảo threshold không quá thấp (để tránh bỏ sót pauses ở môi trường yên tĩnh)
+        min_threshold = -40  # Absolute minimum
+        final_threshold = max(dynamic_threshold, min_threshold)
+        
+        # Cũng đảm bảo không vượt quá mức cho phép
+        final_threshold = max(final_threshold, self.ste_threshold_db)
+        
+        logger.debug("   Pause detection threshold calculation:")
+        logger.debug(f"   - Speech level (P75): {speech_level:.2f}dB")
+        logger.debug(f"   - Dynamic threshold (speech - 15dB): {dynamic_threshold:.2f}dB")
+        logger.debug(f"   - Final threshold: {final_threshold:.2f}dB")
+        
+        return [1 if e > final_threshold else 0 for e in energies]
+        # 1 = speech, 0 = silence (potential pause)
 
     # ------------------------------
     # 5. Gom các khoảng silence
@@ -101,8 +135,22 @@ class FluencyVAD:
         pause_ratio = total_silence / audio_duration
 
         # Normalize điểm 0 - 100
-        score = 100 - (pause_ratio * 100 * 1.8)
-        score = max(0, min(100, score))
+        # Công thức: score = 100 - (pause_ratio * 100 * 1.8)
+        # Ví dụ: pause_ratio = 0.3 (30% im lặng) => score = 100 - 54 = 46
+        raw_score = 100 - (pause_ratio * 100 * 1.8)
+        score = max(0, min(100, raw_score))
+        
+        # Log chi tiết để debug
+        logger.debug(f"📊 Fluency Score Calculation:")
+        logger.debug(f"   - Audio duration: {audio_duration:.2f}s")
+        logger.debug(f"   - Total silence: {total_silence:.2f}s")
+        logger.debug(f"   - Number of pauses: {len(silences)}")
+        logger.debug(f"   - Pause ratio: {pause_ratio:.2%}")
+        logger.debug(f"   - Raw score (before clamping): {raw_score:.2f}")
+        logger.debug(f"   - Final fluency score: {score:.2f}/100")
+        
+        if silences:
+            logger.debug(f"   - Pause durations: {[round(s, 3) for s in silences]}")
 
         return {
             "total_silence_sec": round(total_silence, 3),
@@ -115,17 +163,47 @@ class FluencyVAD:
     # 7. Hàm tổng hợp: input audio → output fluency
     # ------------------------------
     def compute_fluency(self, audio_path: str):
+        logger.info(f"⏱️ Computing fluency for audio: {audio_path}")
+        
         audio, sr = librosa.load(audio_path, sr=16000)
         duration = len(audio) / sr
+        logger.debug(f"   Loaded audio: {len(audio)} samples, {sr}Hz, duration={duration:.2f}s")
 
         frames, timestamps, frame_len, hop_len = self.frame_audio(audio, sr)
+        logger.debug(f"   Framing: {len(frames)} frames, frame_len={frame_len}, hop_len={hop_len}")
+        
         energies = self.compute_frame_energies(frames)
+        
+        # Log energy statistics for debugging
+        if energies:
+            min_energy = min(energies)
+            max_energy = max(energies)
+            avg_energy = sum(energies) / len(energies)
+            logger.debug(f"   Energy stats: min={min_energy:.2f}dB, max={max_energy:.2f}dB, avg={avg_energy:.2f}dB")
+            logger.debug(f"   STE threshold: {self.ste_threshold_db}dB (frames below this are silence)")
 
         speech_flags = self.classify_frames(energies)
+        num_speech = sum(speech_flags)
+        num_silence = len(speech_flags) - num_speech
+        logger.debug(f"   Classification: {num_speech} speech frames, {num_silence} silence frames")
 
         silences = self.extract_silences(speech_flags, timestamps, hop_len, sr)
+        logger.debug(f"   Detected {len(silences)} significant pauses (>={self.min_silence_ms}ms)")
 
-        return self.score_fluency(silences, duration)
+        result = self.score_fluency(silences, duration)
+        
+        # Log kết quả cuối cùng với cảnh báo nếu điểm thấp
+        if result['fluency_score'] < 50:
+            logger.warning(f"⚠️ LOW FLUENCY SCORE: {result['fluency_score']}/100")
+            logger.warning(f"   Possible issues:")
+            if result['pause_ratio'] > 0.3:
+                logger.warning(f"   - High pause ratio: {result['pause_ratio']:.2%} (>30% of audio is silence)")
+            if result['num_pauses'] > 10:
+                logger.warning(f"   - Too many pauses: {result['num_pauses']} pauses detected")
+            if result['total_silence_sec'] > 3:
+                logger.warning(f"   - Long total silence: {result['total_silence_sec']:.2f}s")
+        
+        return result
         
 if __name__ == "__main__":
     vad = FluencyVAD()

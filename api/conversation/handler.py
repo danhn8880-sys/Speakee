@@ -84,18 +84,9 @@ class ConversationHandler:
         self.user_role = self.scenario_data.user_role
         self.extra_info = self.scenario_data.extra_description
 
-        # Initialize AI components
-        logger.info("Initializing AI components...")
-
         # Multi-Agent Orchestrator
         self.multi_agent = MultiAgentOrchestrator()
         logger.info("Multi-Agent Orchestrator initialized")
-
-        # Get RolePlayAgent for opening message
-        self.roleplay_agent = RolePlayAgent()
-
-        # STT và TTS sẽ dùng API (không cần load model)
-        # Use environment variables or auto-detect from imported modules
 
         def _get_stt_url():
             if os.getenv("STT_API_URL"):
@@ -213,7 +204,9 @@ class ConversationHandler:
         finally:
             self._processing = False
 
-    async def _generate_ai_response_streaming(self, user_message: str):
+    async def _generate_ai_response_streaming(
+        self, user_message: str, is_opening: bool = False
+    ):
         """
         Generate AI response with streaming + TTS concurrent.
 
@@ -239,21 +232,32 @@ class ConversationHandler:
             """Worker: consume từ queue, gọi TTS, lưu vào results"""
             while True:
                 try:
-                    idx, sentence = await asyncio.wait_for(
-                        sentence_queue.get(), timeout=0.1
-                    )
+                    try:
+                        idx, sentence = await asyncio.wait_for(
+                            sentence_queue.get(), timeout=0.1
+                        )
+                    except asyncio.TimeoutError:
+                        if done_producing.is_set() and sentence_queue.empty():
+                            break
+                        continue
+
                     logger.info(
                         f"TTS Worker processing sentence {idx}: {sentence[:30]}..."
                     )
-                    audio_bytes = await get_speech_from_text(sentence)
-                    audio_base64 = base64.b64encode(audio_bytes).decode("utf-8")
-                    results[idx] = (sentence, audio_bytes, audio_base64)
-                    sentence_queue.task_done()
-                except asyncio.TimeoutError:
-                    if done_producing.is_set() and sentence_queue.empty():
-                        break
+                    try:
+                        audio_bytes = await get_speech_from_text(sentence)
+                        audio_base64 = base64.b64encode(audio_bytes).decode("utf-8")
+                        results[idx] = (sentence, audio_bytes, audio_base64)
+                    except Exception as e:
+                        logger.error(
+                            f"TTS Worker Synthesis error for sentence {idx}: {e}"
+                        )
+                        # Store empty audio to avoid blocking the sender
+                        results[idx] = (sentence, b"", "")
+                    finally:
+                        sentence_queue.task_done()
                 except Exception as e:
-                    logger.error(f"TTS Worker error: {e}", exc_info=True)
+                    logger.error(f"TTS Worker unexpected error: {e}", exc_info=True)
                     if done_producing.is_set() and sentence_queue.empty():
                         break
 
@@ -279,7 +283,8 @@ class ConversationHandler:
                     )
                     logger.info(f"Sent sentence_chunk {next_to_send[0]} via WebSocket")
                     next_to_send[0] += 1
-                elif done_producing.is_set() and not results and sentence_queue.empty():
+                elif done_producing.is_set() and next_to_send[0] >= sentence_index[0]:
+                    # All queued sentences have been sent
                     break
                 else:
                     await asyncio.sleep(0.05)
@@ -301,6 +306,7 @@ class ConversationHandler:
             user_role=self.user_role,
             extra_info=self.extra_info,
             conversation_history=self.conversation_history,
+            is_opening=is_opening,
         ):
             event_type = event.get("type")
 
@@ -332,6 +338,7 @@ class ConversationHandler:
 
             elif event_type == "suggestion":
                 suggestion_holder[0] = event.get("content", "")
+                logger.debug(f"Suggestion: {suggestion_holder[0]}")
 
             elif event_type == "done":
                 # Flush remaining buffer
@@ -341,6 +348,7 @@ class ConversationHandler:
                     logger.info(
                         f"Queued final sentence {sentence_index[0]}: {remaining[:30]}..."
                     )
+                    sentence_index[0] += 1
                 done_producing.set()
 
         # Wait for all TTS workers and sender to complete
@@ -628,47 +636,17 @@ class ConversationHandler:
                 }
             )
 
-    async def _generate_and_send_opening_message(self):
+    async def generate_and_send_opening_message(self):
         """
         Generate và gửi câu mở đầu từ AI
         """
         try:
             logger.info("Generating opening message from AI...")
+            await self._send_text_chunk({"type": "status", "content": "Thinking..."})
 
-            # Generate opening message using RolePlayAgent
-            opening_message = await self.roleplay_agent.generate_opening_message(
-                scenario_title=self.scenario_title,
-                ai_role=self.ai_role,
-                user_role=self.user_role,
-                extra_info=self.extra_info,
-            )
+            await self._generate_ai_response_streaming("", is_opening=True)
 
-            # Update conversation history
-            self.conversation_history.append({"role": "ai", "content": opening_message})
-
-            # Send text chunk to frontend
-            logger.info("Sending text chunk to frontend...")
-            await self._send_text_chunk(
-                {
-                    "type": "ai_response",
-                    "content": opening_message,
-                    "timestamp": datetime.now().isoformat(),
-                }
-            )
-            logger.info("Text chunk sent")
-
-            # Generate TTS and stream audio - capture for storage
-            logger.info("Starting TTS generation and streaming...")
-            sentences, audio_list = await self.run_tts_and_stream(opening_message)
-
-            # Store in _last_ai_turn for saving when user responds
-            self._last_ai_turn = {
-                "texts": sentences,
-                "audio_bytes": audio_list,
-            }
-            logger.info(
-                f"Stored opening message in _last_ai_turn: {len(sentences)} sentences"
-            )
+            await self._send_text_chunk({"type": "status", "content": "Ready"})
 
             logger.info("Opening message sent successfully")
 

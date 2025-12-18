@@ -61,38 +61,3 @@ class GrammarChecker:
         except Exception as e:
             logger.error(f"Kiểm tra ngữ pháp thất bại: {e}", exc_info=True)
             return GrammarCheckResult(errors=[])
-    
-if __name__ == "__main__":
-    
-    # Dữ liệu hội thoại giả lập của người dùng
-    conversation_history = [
-        "I go to school yesterday.",
-        "I wake on at 6 every morning.",
-        "She don't like him.",
-        "He plays football very good.",
-        "I ate a apple after school.",
-        "He takes a hour to do that exercise.",
-        "I am interesting in this movie."
-    ]
-    
-    async def main_test():
-        checker = GrammarChecker()
-        
-        print(f"Đang kiểm tra {len(conversation_history)} dòng...")
-        
-        # Gọi hàm check
-        response = await checker.check_grammar(conversation_history)
-        
-        # In kết quả
-        if not response.errors:
-            print("Không có lỗi!")
-        else:
-            print(f"Tìm thấy {len(response.errors)} lỗi:")
-            for i, error in enumerate(response.errors, 1):
-                print("---")
-                print(f"Error #{i}:")
-                print(f"  Original: {error.error_sentence}")
-                print(f"  Corrected: {error.correction}")
-                print(f"  Explanation: {error.explanation}")
-
-    asyncio.run(main_test())

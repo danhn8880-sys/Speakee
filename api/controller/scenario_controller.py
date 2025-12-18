@@ -12,7 +12,7 @@ router = APIRouter(tags=["Scenario"])
 @router.post("", response_model=MessageResponse)
 async def create_scenario(
     request: Request,
-    image: UploadFile = File(...),
+    image: Optional[UploadFile] = File(None),
     title: str = Form(...),
     ai_role: str = Form(...),
     user_role: str = Form(...),
@@ -31,6 +31,7 @@ async def create_scenario(
     """
 
     return await scenario_service.create_scenario(
+        request=request,
         auth_id=request.state.auth_id,
         image_file=image,
         title=title,

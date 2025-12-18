@@ -132,6 +132,13 @@ def process_conversation_message(
                 logger.error(f"Failed to decode AI audio [{i}]: {e}")
 
     # 2. Scoring với FeedbackPipeline
+    conversation_history = []
+
+    for text in ai_text:
+        conversation_history.append({"role": "ai", "content": text})
+
+    conversation_history.append({"role": "user", "content": user_text})
+
     feedback_result = None
     if user_audio and user_text:
         pipeline = get_feedback_pipeline()
@@ -141,11 +148,18 @@ def process_conversation_message(
                 # FeedbackPipeline.analyze là async, cần wrap
                 import asyncio
 
+                current_ai_text = ai_text[0] if ai_text else ""
+
                 feedback_result = asyncio.run(
                     pipeline.analyze(
-                        user_audio=user_audio, user_text=user_text, language="en"
+                        user_audio=user_audio,
+                        user_text=user_text,
+                        ai_text=current_ai_text,
+                        conversation_history=conversation_history[:-1],  # Exclude current user message
+                        language="en"
                     )
                 )
+
                 logger.info(
                     f"✅ Scoring complete: overall={feedback_result.overall_score:.2f}"
                 )
@@ -220,6 +234,8 @@ def save_to_database(
     pronunciation_feedback = None
     fluency_feedback = None
     accuracy_feedback = None
+    development_feedback = None
+    vocabulary_feedback = None
 
     if feedback_result:
         if hasattr(feedback_result, "pronunciation") and feedback_result.pronunciation:
@@ -228,6 +244,10 @@ def save_to_database(
             fluency_feedback = feedback_result.fluency.model_dump()
         if hasattr(feedback_result, "accuracy") and feedback_result.accuracy:
             accuracy_feedback = feedback_result.accuracy.model_dump()
+        if hasattr(feedback_result, "development") and feedback_result.development:
+            development_feedback = feedback_result.development.model_dump()
+        if hasattr(feedback_result, "vocabulary") and feedback_result.vocabulary:
+            vocabulary_feedback = feedback_result.vocabulary.model_dump()
 
     # Create Message objects for the new schema
     # user_content is a single Message object
@@ -247,6 +267,8 @@ def save_to_database(
         pronunciation_feedback=pronunciation_feedback,
         fluency_feedback=fluency_feedback,
         accuracy_feedback=accuracy_feedback,
+        development_feedback=development_feedback,
+        vocabulary_feedback=vocabulary_feedback,
     )
 
     # Sử dụng SessionLocal context manager

@@ -19,11 +19,13 @@ origins = [
     if o.strip()
 ]
 
+IS_DEV = os.getenv("DEV", "false").lower() == "true"
+
 
 class Settings(BaseSettings):
     """Cấu hình Server"""
 
-    DEV: bool = os.getenv("DEV", "false").lower() == "true"
+    DEV: bool = IS_DEV
     API_PREFIX: str = "/be/v1"
     BACKEND_CORS_ORIGINS: list[str] = origins
     DATABASE_URL: str = (
@@ -42,8 +44,10 @@ class Settings(BaseSettings):
     LOGGING_CONFIG_FILE: str = os.path.join(BASE_DIR, "logging.ini")
 
     """Cấu hình cookie"""
-    COOKIE_SECURE: bool = True
-    COOKIE_SAMESITE: str = "none"  # bắt buộc cho cross-site trên HTTPS
+    # Development (HTTP): Secure=False, SameSite=Lax
+    # Production (HTTPS): Secure=True, SameSite=None
+    COOKIE_SECURE: bool = not IS_DEV
+    COOKIE_SAMESITE: str = "lax" if IS_DEV else "none"
     COOKIE_DOMAIN: str | None = None  # host-only cookie tại API domain
     COOKIE_PATH: str = "/"
 

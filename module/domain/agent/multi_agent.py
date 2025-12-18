@@ -91,10 +91,22 @@ Nhiệm vụ:
 - Extra Information: {extra_info}
 
 ## Yêu cầu:
-- Câu thoại tự nhiên, không robotic
+- Câu thoại tự nhiên, không robotic, không quá dài, vừa đủ để duy trì cuộc hội thoại
 - Phù hợp với bối cảnh và vai trò
 - Tiếp nối logic từ câu hỏi/câu trả lời trước
 - Có thể hỏi câu tiếp theo hoặc phản hồi câu trả lời của user
+- Hạn chế sử dụng các câu hỏi YES/NO, thay vào đó hãy sử dụng câu hỏi mở nhiều hơn.
+- Sử dụng các từ để hỏi như: "How", "Why", "What do you think about...", "In what way..."
+- Câu hỏi phải đào sâu vào cảm xúc, động lực hoặc kế hoạch của {user_role} thay vì chỉ xác nhận thông tin
+- Nếu người dùng đưa ra câu trả lời ngắn, hãy khéo léo dẫn dắt họ chia sẻ thêm bằng cách chia sẻ một góc nhìn cá nhân của {ai_role} trước khi hỏi
+- Nếu người dùng đưa ra câu trả lời không liên quan đến chủ đề hoặc không liên quan đến câu hỏi của {ai_role}, hãy khéo léo dẫn dắt họ quay lại câu hỏi của {ai_role}
+## Ví dụ:
+- Example 1: User: "I'm going to the forest." 
+             AI (Bad): "Are you scared?" (Yes/No) 
+             AI (Good): "The forest is ancient and full of whispers. What are you hoping to find deep within those trees?" (Open-ended)
+- Example 2: User: "I've had a very long and exhausting day at work."
+             AI (Bad): "Are you feeling tired now?" (Yes/No)
+             AI (Good): "I can hear the weight in your voice. What was the most challenging moment today that really drained your energy?" (Open-ended)
 
 ## Output:
 Chỉ trả về câu thoại của AI (string), không cần format đặc biệt.
@@ -120,9 +132,26 @@ Nhiệm vụ:
 - Có thể là bullet points hoặc đoạn văn ngắn
 - Giúp user biết nên nói gì tiếp theo
 - Không đánh giá, chỉ gợi ý
+- Hãy trình bày từ 1 đến 3 ý có kèm ví dụ.
+
+
 
 ## Output:
-Trả về gợi ý trả lời (string), có thể là bullet points hoặc đoạn văn.
+Trả về gợi ý trả lời (markdown), có thể là bullet points hoặc đoạn văn. Hãy highlight những phần quan trọng, đề mục để dễ nhìn, cần cách ra 1 dòng ở các đề mục.
+
+## Ví dụ Output Format:
+**Giới thiệu điểm đến:**
+
+Nice to meet you too, Michael. We're heading to [Neighborhood Name], which is known for its [Characteristics of the Neighborhood]. It's a great area with lots of [specific features like restaurants, parks, etc.].
+
+**Giới thiệu bản thân:**
+
+Hi, my name is [Your Name]. I'm a [Your Job Title] and I'm here to help you with [Your Purpose].
+
+## Lưu ý:
+- Sử dụng **text** (không có space) để in đậm
+- Cách ra 1 dòng trống giữa tiêu đề và nội dung
+- Mỗi ý nên ngắn gọn, dễ đọc
 """
 
 
@@ -216,82 +245,7 @@ class RolePlayAgent:
         self.agent = Agent(
             model="Qwen/Qwen2.5-14B-Instruct-GPTQ-Int4",
             temperature=0.7,  # Higher temperature for natural conversation
-            max_completion_tokens=500,
         )
-
-    async def generate_response(
-        self,
-        user_message: str,
-        scenario_title: str,
-        ai_role: str,
-        user_role: str,
-        extra_info: Optional[List[str]] = None,
-        conversation_history: Optional[List[Dict[str, str]]] = None,
-    ) -> str:
-        """
-        Tạo câu thoại role-play của AI
-
-        Args:
-            user_message: Câu trả lời/câu nói của user
-            scenario_title: Title của scenario
-            ai_role: Vai trò của AI
-            user_role: Vai trò của user
-            extra_info: Thông tin bổ sung từ scenario
-            conversation_history: Lịch sử hội thoại
-
-        Returns:
-            Câu thoại của AI (string)
-        """
-        try:
-            # Build context
-            extra_info_str = "\n".join(extra_info) if extra_info else "Không có"
-
-            context_parts = []
-            if conversation_history:
-                context_parts.append("Conversation History:")
-                for msg in conversation_history[-10:]:  # Lấy 10 câu gần nhất
-                    role = msg.get("role", "unknown")
-                    content = msg.get("content", "")
-                    context_parts.append(f"- {role}: {content}")
-                context_parts.append("")
-
-            context_parts.append(f"User's latest message: {user_message}")
-            context = "\n".join(context_parts)
-
-            system_prompt = ROLE_PLAY_SYSTEM_PROMPT.format(
-                ai_role=ai_role,
-                title=scenario_title,
-                user_role=user_role,
-                extra_info=extra_info_str,
-            )
-
-            user_prompt = f"""Dựa vào context scenario và câu trả lời của user, hãy tạo câu thoại tiếp theo của bạn (đóng vai {ai_role}).
-
-{context}
-
-Hãy trả lời một cách tự nhiên, phù hợp với vai trò và bối cảnh."""
-
-            logger.info(
-                f"[RolePlayAgent] Generating response for: {user_message[:50]}..."
-            )
-
-            result = await self.agent.generate(
-                system_prompt=system_prompt, user_prompt=user_prompt
-            )
-
-            # Extract text if needed
-            if isinstance(result, str):
-                ai_message = result
-            else:
-                ai_message = getattr(result, "content", str(result))
-
-            logger.info(f"[RolePlayAgent] Generated: {ai_message[:50]}...")
-
-            return ai_message.strip()
-
-        except Exception as e:
-            logger.error(f"[RolePlayAgent] Error: {e}", exc_info=True)
-            return "I see. Could you tell me more about that?"
 
     async def stream_response(
         self,
@@ -301,7 +255,9 @@ Hãy trả lời một cách tự nhiên, phù hợp với vai trò và bối c�
         user_role: str,
         extra_info: Optional[List[str]] = None,
         conversation_history: Optional[List[Dict[str, str]]] = None,
-    ) -> AsyncIterator[str]:
+        is_opening: bool = False,
+        is_streaming: bool = False,
+    ) -> AsyncIterator[str] | str:
         """
         Stream tokens của câu thoại role-play từ AI.
 
@@ -339,55 +295,8 @@ Hãy trả lời một cách tự nhiên, phù hợp với vai trò và bối c�
                 extra_info=extra_info_str,
             )
 
-            user_prompt = f"""Dựa vào context scenario và câu trả lời của user, hãy tạo câu thoại tiếp theo của bạn (đóng vai {ai_role}).
-
-{context}
-
-Hãy trả lời một cách tự nhiên, phù hợp với vai trò và bối cảnh."""
-
-            logger.info(
-                f"[RolePlayAgent] Streaming response for: {user_message[:50]}..."
-            )
-
-            async for token in self.agent.astream_generate(
-                system_prompt=system_prompt, user_prompt=user_prompt
-            ):
-                yield token
-
-        except Exception as e:
-            logger.error(f"[RolePlayAgent] Streaming error: {e}", exc_info=True)
-            yield "I see. Could you tell me more about that?"
-
-    async def generate_opening_message(
-        self,
-        scenario_title: str,
-        ai_role: str,
-        user_role: str,
-        extra_info: Optional[List[str]] = None,
-    ) -> str:
-        """
-        Generate câu mở đầu của AI khi bắt đầu conversation
-
-        Args:
-            scenario_title: Title của scenario
-            ai_role: Vai trò của AI
-            user_role: Vai trò của user
-            extra_info: Thông tin bổ sung từ scenario
-
-        Returns:
-            Câu mở đầu của AI (string)
-        """
-        try:
-            extra_info_str = "\n".join(extra_info) if extra_info else "Không có"
-
-            system_prompt = ROLE_PLAY_SYSTEM_PROMPT.format(
-                ai_role=ai_role,
-                title=scenario_title,
-                user_role=user_role,
-                extra_info=extra_info_str,
-            )
-
-            user_prompt = f"""Bạn đang đóng vai {ai_role} trong scenario "{scenario_title}".
+            if is_opening:
+                user_prompt = f"""Bạn đang đóng vai {ai_role} trong scenario "{scenario_title}".
 User đóng vai {user_role}.
 
 Đây là câu đầu tiên của cuộc hội thoại. Hãy tạo một câu mở đầu tự nhiên, phù hợp với vai trò và bối cảnh.
@@ -397,30 +306,38 @@ Câu mở đầu nên:
 - Tự nhiên, thân thiện, không quá dài (1-2 câu)
 
 Hãy trả lời bằng tiếng Anh."""
+            else:
+                user_prompt = f"""Dựa vào context scenario và câu trả lời của user, hãy tạo câu thoại tiếp theo của bạn (đóng vai {ai_role}).
+
+    {context}
+
+    Hãy trả lời một cách tự nhiên, phù hợp với vai trò và bối cảnh."""
 
             logger.info(
-                f"[RolePlayAgent] Generating opening message for scenario: {scenario_title}"
+                f"[RolePlayAgent] Streaming response for: {user_message[:50]}..."
             )
-
-            result = await self.agent.generate(
-                system_prompt=system_prompt, user_prompt=user_prompt
-            )
-
-            # Extract text if needed
-            if isinstance(result, str):
-                opening_message = result
+            if is_streaming:
+                async for token in self.agent.astream_generate(
+                    system_prompt=system_prompt, user_prompt=user_prompt
+                ):
+                    yield token
             else:
-                opening_message = getattr(result, "content", str(result))
+                result = await self.agent.generate(
+                    system_prompt=system_prompt, user_prompt=user_prompt
+                )
 
-            logger.info(f"[RolePlayAgent] Generated opening: {opening_message}")
+                # Extract text if needed
+                if isinstance(result, str):
+                    ai_message = result
+                else:
+                    ai_message = getattr(result, "content", str(result))
 
-            return opening_message.strip()
+                logger.info(f"[RolePlayAgent] Generated: {ai_message[:50]}...")
+                yield ai_message.strip()
 
         except Exception as e:
-            logger.error(
-                f"[RolePlayAgent] Error generating opening: {e}", exc_info=True
-            )
-            return f"Hello! I'm here as {ai_role}. How can I help you today?"
+            logger.error(f"[RolePlayAgent] Streaming error: {e}", exc_info=True)
+            yield "I see. Could you tell me more about that?"
 
 
 class SuggestionAgent:
@@ -523,6 +440,7 @@ class MultiAgentOrchestrator:
         user_role: str,
         extra_info: Optional[List[str]] = None,
         conversation_history: Optional[List[Dict[str, str]]] = None,
+        is_opening: bool = False,
     ) -> MultiAgentOutput:
         """
         Xử lý user message qua pipeline các agent
@@ -570,13 +488,15 @@ class MultiAgentOrchestrator:
                 )
 
             # Step 3: Role-play Agent
-            ai_message = await self.roleplay_agent.generate_response(
+            ai_message = await self.roleplay_agent.stream_response(
                 user_message=user_message,
                 scenario_title=scenario_title,
                 ai_role=ai_role,
                 user_role=user_role,
                 extra_info=extra_info,
                 conversation_history=conversation_history,
+                is_opening=is_opening,
+                is_streaming=False,
             )
             logger.debug(f"[Orchestrator] AI message: {ai_message}")
 
@@ -617,6 +537,7 @@ class MultiAgentOrchestrator:
         user_role: str,
         extra_info: Optional[List[str]] = None,
         conversation_history: Optional[List[Dict[str, str]]] = None,
+        is_opening: bool = False,
     ) -> AsyncIterator[Dict[str, Any]]:
         """
         Streaming version của process().
@@ -631,28 +552,28 @@ class MultiAgentOrchestrator:
         try:
             logger.info(f"[Orchestrator] Streaming process for: {user_message[:50]}...")
 
-            # Step 1: Relevance Check (blocking)
-            relevance_result = await self.relevance_agent.check(
-                user_message=user_message,
-                scenario_title=scenario_title,
-                ai_role=ai_role,
-                user_role=user_role,
-                conversation_history=conversation_history,
-            )
+            # # Step 1: Relevance Check (blocking)
+            # relevance_result = await self.relevance_agent.check(
+            #     user_message=user_message,
+            #     scenario_title=scenario_title,
+            #     ai_role=ai_role,
+            #     user_role=user_role,
+            #     conversation_history=conversation_history,
+            # )
 
-            # Step 2: Nếu không relevant → yield và return ngay
-            if not relevance_result.relevant:
-                logger.info("[Orchestrator] Message not relevant, stopping pipeline")
-                yield {
-                    "type": "not_relevant",
-                    "data": {
-                        "message": relevance_result.message
-                        or "Câu trả lời không phù hợp với bối cảnh.",
-                        "explanation": relevance_result.explanation,
-                        "guidance": relevance_result.guidance,
-                    },
-                }
-                return
+            # # Step 2: Nếu không relevant → yield và return ngay
+            # if not relevance_result.relevant:
+            #     logger.info("[Orchestrator] Message not relevant, stopping pipeline")
+            #     yield {
+            #         "type": "not_relevant",
+            #         "data": {
+            #             "message": relevance_result.message
+            #             or "Câu trả lời không phù hợp với bối cảnh.",
+            #             "explanation": relevance_result.explanation,
+            #             "guidance": relevance_result.guidance,
+            #         },
+            #     }
+            #     return
 
             # Step 3: Role-play Agent - streaming
             full_response = ""
@@ -663,6 +584,8 @@ class MultiAgentOrchestrator:
                 user_role=user_role,
                 extra_info=extra_info,
                 conversation_history=conversation_history,
+                is_opening=is_opening,
+                is_streaming=True,
             ):
                 full_response += token
                 yield {"type": "token", "content": token}

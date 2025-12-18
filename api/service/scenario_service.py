@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import List, Optional
 
-from fastapi import HTTPException, UploadFile
+from fastapi import HTTPException, Request, UploadFile
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.schema.api_response_schema import MessageResponse
@@ -106,8 +106,9 @@ async def upload_scenario_image(image_file: UploadFile, scenario_id: int = None)
 
 
 async def create_scenario(
+    request: Request,
     auth_id: int,
-    image_file: UploadFile,
+    image_file: Optional[UploadFile],
     title: str,
     ai_role: str,
     user_role: str,
@@ -134,8 +135,11 @@ async def create_scenario(
         # Enhance with AI
         customed_scenario = await custom_senario(request_data)
 
-        # Upload image to MinIO
-        img_url = await upload_scenario_image(image_file)
+        # Handle image upload
+        if image_file:
+            img_url = await upload_scenario_image(image_file)
+        else:
+            img_url = "https://upload.dutai.site/scenario-images/scenarios/1728569829771.jpeg"
 
         # Save to database
         scenario = Scenario(

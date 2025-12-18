@@ -203,6 +203,8 @@ def _sentence_to_response(sentence: Sentence) -> SentenceResponse:
         pronunciation_feedback=sentence.pronunciation_feedback,
         fluency_feedback=sentence.fluency_feedback,
         accuracy_feedback=sentence.accuracy_feedback,
+        development_feedback=sentence.development_feedback,
+        vocabulary_feedback=sentence.vocabulary_feedback,
         created_at=sentence.created_at,
         updated_at=sentence.updated_at,
     )

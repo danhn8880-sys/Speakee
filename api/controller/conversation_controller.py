@@ -10,11 +10,12 @@ from typing import Any, Dict
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi_sqlalchemy import db
 
+from api.controller.message_type import MessageType
 from api.conversation import ConversationConfig, ConversationHandler
-from module.database.postgre.repository import scenario_repository, session_repository
+from module.database.postgre.repository import (scenario_repository,
+                                                session_repository)
 from module.database.redis_client import redis_client
 from module.utils.log import setup_logger
-from api.controller.message_type import MessageType
 
 logger = setup_logger(__name__)
 router = APIRouter()
@@ -180,30 +181,8 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                         # Generate và gửi opening message
                         logger.info("Starting conversation...")
                         try:
-                            opening_message = await conversation_handler.roleplay_agent.generate_opening_message(
-                                scenario_title=conversation_handler.scenario_title,
-                                ai_role=conversation_handler.ai_role,
-                                user_role=conversation_handler.user_role,
-                                extra_info=conversation_handler.extra_info,
-                            )
 
-                            # Update conversation history
-                            conversation_handler.conversation_history.append(
-                                {"role": "ai", "content": opening_message}
-                            )
-
-                            # Generate và gửi audio, capture for storage
-                            sentences, audio_list = (
-                                await conversation_handler.run_tts_and_stream(
-                                    opening_message
-                                )
-                            )
-
-                            # Store in _last_ai_turn for saving when user responds
-                            conversation_handler._last_ai_turn = {
-                                "texts": sentences,
-                                "audio_bytes": audio_list,
-                            }
+                            await conversation_handler.generate_and_send_opening_message()
 
                             # Send acknowledgment
                             await websocket.send_json(
@@ -211,10 +190,6 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                                     "type": "start_conversation_ack",
                                     "session_id": session_id,
                                 }
-                            )
-
-                            logger.info(
-                                f"Opening message sent successfully, stored {len(sentences)} sentences in _last_ai_turn"
                             )
 
                         except Exception as e:
@@ -307,11 +282,9 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                         f"WebSocket already disconnected for session {session_id}: {e}"
                     )
                     break
-                else:
-                    logger.exception(
-                        f"Runtime error in WebSocket conversation: {e}", exc_info=True
-                    )
-                    # Don't break on other runtime errors, continue loop
+                logger.exception(
+                    f"Runtime error in WebSocket conversation: {e}", exc_info=True
+                )
             except Exception as e:
                 logger.exception(f"Error in WebSocket conversation: {e}", exc_info=True)
                 # Try to send error, but don't fail if connection is closed
@@ -321,9 +294,11 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                     # Connection already closed, break loop
                     logger.info(f"Connection closed while sending error: {send_error}")
                     break
-                except Exception as e:
+                except Exception as send_error:
                     # Other errors when sending, continue loop
-                    logger.exception(f"Error sending error: {e}", exc_info=True)
+                    logger.exception(
+                        f"Error sending error: {send_error}", exc_info=True
+                    )
 
     except Exception as e:
         logger.exception(f"Error setting up WebSocket conversation: {e}", exc_info=True)
