@@ -1,4 +1,4 @@
-from module.ai.tts.chatterbox.inferrence import ChatterboxInference
+from ai.tts.chatterbox.inferrence import ChatterboxInference
 
 chatterbox = ChatterboxInference()
 

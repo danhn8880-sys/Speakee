@@ -15,15 +15,15 @@ def _get_tts_api_url() -> str:
     if os.getenv("AI_TTS_URL"):
         return os.getenv("AI_TTS_URL")
 
-    # Auto-detect: try to resolve 'ai-tts' hostname
+    # Auto-detect: try to resolve 'ai-orchestrator' hostname
     # If it fails, we're probably running outside Docker
     try:
-        socket.gethostbyname("ai-tts")
+        socket.gethostbyname("ai-orchestrator")
         # Can resolve, we're in Docker network
-        return "http://ai-tts:8003"
+        return "http://ai-orchestrator:8000/tts"
     except socket.gaierror:
         # Cannot resolve, running outside Docker
-        return "http://localhost:8003"
+        return "http://localhost:5056/tts"
 
 
 # Get TTS API URL from environment or use default

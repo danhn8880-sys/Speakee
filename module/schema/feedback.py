@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Dict, Optional, List
+from typing import Dict, List
 
 
 class PronunciationFeedback(BaseModel):
@@ -42,7 +42,7 @@ class VocabularyFeedback(BaseModel):
     score: float  # 0-100 điểm theo rubric
     range_level: str  # "extremely_limited", "limited", "reasonable", "wide", "very_wide"
     topic_breadth: str  # "no_response", "basic_facts", "simple_facts", "diverse_facts", "very_diverse"
-    precision_level: str  # "none", "low", "moderate", "high", "very_high"
+    precision_level: str  # "very_low", "low", "moderate", "high", "very_high"
     vocabulary_used: List[VocabularyDetail]  # Danh sách từ vựng đã sử dụng
     assessment: str  # Đánh giá chi tiết bằng tiếng Việt
 

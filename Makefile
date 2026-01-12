@@ -26,7 +26,7 @@ help:
 	@echo "  make start-all       - Start all services (database + API + frontend)"
 	@echo "  make stop-all        - Stop all services"
 	@echo "  make status          - Check status of all services"
-	@echo ""
+	@echo ""`
 	@echo "Code Quality:"
 	@echo "  make lint            - Run mypy type checking"
 	@echo "  make ruff            - Run ruff linter and auto-fix"
@@ -323,14 +323,12 @@ docker-prune:
 		echo "Cancelled."; \
 	fi
 
-stop-tts:
-	docker stop ai-tts
+# === AI Orchestration Services ===
+ai-logs:
+	docker compose logs -f ai-service triton-server
 
-start-dev-tts: 
-	cd module/ai/tts/chatterbox && source .venv/bin/activate && python tts_api.py
-
-start-pro-tts:
-	docker start ai-tts
+ai-restart:
+	docker compose restart ai-service triton-server
 
 # Default target
 .DEFAULT_GOAL := help

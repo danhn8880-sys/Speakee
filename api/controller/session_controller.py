@@ -34,23 +34,20 @@ def create_session(data: SessionRequest, request: Request):
 
 
 @router.get("", response_model=MessageResponse)
-def get_all_sessions(request: Request):
-    return session_service.get_all_sessions(request.state.auth_id)
+def get_all_sessions(request: Request, offset: int = 1, limit: int = 10):
+    return session_service.get_all_sessions(request.state.auth_id, offset, limit)
 
+@router.get("/byscenario/{id}", response_model=MessageResponse)
+def get_session_by_scenario(id: int, request: Request, offset: int = 1, limit: int = 10):
+    return session_service.get_sessions_by_scenario_id(id, request.state.auth_id, offset, limit)
 
 @router.get("/{id}", response_model=MessageResponse)
 def get_session(id: int, request: Request):
     return session_service.get_session(id, request.state.auth_id)
 
-
-@router.get("/byscenario/{id}", response_model=MessageResponse)
-def get_session_by_scenario(id: int, request: Request):
-    return session_service.get_sessions_by_scenario_id(id, request.state.auth_id)
-
-
 @router.get("/{id}/feedback", response_model=MessageResponse)
-def get_session_feedback(id: int, request: Request):
-    return session_service.get_session_feedback(id, request.state.auth_id)
+async def get_session_feedback(id: int, request: Request):
+    return await session_service.get_session_feedback(id, request.state.auth_id)
 
 
 @router.put("/{id}", response_model=MessageResponse)

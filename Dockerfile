@@ -21,21 +21,15 @@ WORKDIR /app
 
 # Copy dependency files và script extract dependencies
 COPY pyproject.toml uv.lock* ./
-COPY scripts/extract_deps.py /tmp/extract_deps.py
-
-# Install dependencies vào venv (KHÔNG dùng -e . để cache tốt hơn)
-# Extract dependencies từ pyproject.toml và install mà không install package hiện tại
+# Install dependencies into venv
 # Dùng --link-mode=copy để tránh hardlink issues và giảm dung lượng tạm thời
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=cache,target=/root/.cache/pip \
-    python3 /tmp/extract_deps.py > requirements.txt && \
     uv venv /opt/venv && \
     UV_LINK_MODE=copy UV_HTTP_TIMEOUT=300 uv pip install --python /opt/venv/bin/python \
     --cache-dir /root/.cache/uv \
     --link-mode=copy \
-    -r requirements.txt && \
-    rm -f requirements.txt /tmp/extract_deps.py && \
-    # Cleanup cache sau khi install để giảm dung lượng
+    -r pyproject.toml && \
     rm -rf /root/.cache/uv/archive-v0/* || true
 
 # Copy application code (layer riêng - chỉ rebuild khi code thay đổi)

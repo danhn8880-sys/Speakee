@@ -1,8 +1,8 @@
 from typing import Tuple, Optional
 from pydantic import BaseModel
-from module.ai.agent.client_langchain import LangChainClient
+from ai.agent.client_langchain import LangChainClient
 from module.utils.log import setup_logger
-from module.ai.agent.prompt import checker_system_prompt, checker_user_prompt
+from ai.agent.prompt import checker_system_prompt, checker_user_prompt
 
 logger = setup_logger(__name__)
 

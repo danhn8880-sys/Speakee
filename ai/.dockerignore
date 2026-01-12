@@ -1,0 +1,31 @@
+# Exclude large model and data folders recursively
+# model_repository is needed for Triton image build
+**/logs/
+**/data/
+**/audio/
+# Only exclude root-level /models, not subdirectories like src/chatterbox/models/
+/models/
+**/.cache/
+
+# Exclude local environments recursively
+**/.venv/
+**/venv/
+**/env/
+**/__pycache__/
+*.py[cod]
+*.so
+
+# Exclude dev artifacts
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+uv.lock
+
+# Exclude Git
+.git/
+.gitignore
+
+# Exclude Docker configs (not needed inside container)
+Dockerfile
+docker-compose.yml
+.dockerignore

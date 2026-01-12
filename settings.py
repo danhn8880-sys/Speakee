@@ -1,4 +1,5 @@
 import os
+import json
 from dotenv import load_dotenv
 from pydantic_settings import BaseSettings
 
@@ -69,6 +70,8 @@ class Settings(BaseSettings):
     MINIO_IMAGE_BUCKET: str = os.getenv("MINIO_IMAGE_BUCKET", "scenario-images")
     # Public URL for client access (use domain instead of localhost)
     MINIO_PUBLIC_URL: str = os.getenv("MINIO_PUBLIC_URL")
+
+    API_KEYS_LIST: list[str] = json.loads(os.getenv("API_KEYS_GEMINI"))
 
 
 settings = Settings()

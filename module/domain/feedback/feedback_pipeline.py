@@ -156,7 +156,7 @@ class FeedbackPipeline:
                     'score': 0.0,
                     'range_level': 'extremely_limited',
                     'topic_breadth': 'no_response',
-                    'precision_level': 'none',
+                    'precision_level': 'very_low',
                     'vocabulary_used': [],
                     'assessment': 'Phân tích từ vựng thất bại'
                 }
@@ -378,7 +378,7 @@ class FeedbackPipeline:
                 'score': 0.0,
                 'range_level': 'extremely_limited',
                 'topic_breadth': 'no_response',
-                'precision_level': 'none',
+                'precision_level': 'very_low',
                 'vocabulary_used': [],
                 'assessment': 'Không có phản hồi'
             }

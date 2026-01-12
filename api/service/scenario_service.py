@@ -170,80 +170,67 @@ async def create_scenario(
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
 
-def get_all_scenarios(auth_id: int):
+def _format_paginated_data(data: list, offset: int, limit: int):
+    if not data:
+        return {
+            "items": [],
+            "has_more": False,
+            "current_page": offset
+        }
+
+    scenarios = [
+        ScenarioResponse.model_validate(row, from_attributes=True) for row in data
+    ]
+    
+    # Nếu số lượng item bằng đúng limit, khả năng cao vẫn còn trang tiếp theo
+    has_more = len(scenarios) == limit
+
+    return {
+        "items": [s.model_dump() for s in scenarios],
+        "has_more": has_more,
+        "current_page": offset
+    }
+
+def get_all_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
     try:
         user_id = user_repository.get_user_id_by_auth_id(auth_id)
         if not user_id:
-            return MessageResponse(
-                status_code=404, is_successful=False, data="User not found"
-            )
-        data = scenario_repository.get_all_scenarios(user_id)
-        if not data:
-            return MessageResponse(
-                status_code=404, is_successful=False, data="Not found any scenarios"
-            )
-
-        scenarios = [
-            ScenarioResponse.model_validate(row, from_attributes=True) for row in data
-        ]
-        return MessageResponse(
-            status_code=200,
-            is_successful=True,
-            data=[s.model_dump() for s in scenarios],
-        )
-
-    except HTTPException:
-        raise
+            return MessageResponse(status_code=404, is_successful=False, data="User not found")
+        
+        skip = (offset - 1) * limit
+        data = scenario_repository.get_all_scenarios(user_id, skip, limit)
+        
+        paginated_data = _format_paginated_data(data, offset, limit)
+        
+        return MessageResponse(status_code=200, is_successful=True, data=paginated_data)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
-
-def get_user_scenarios(auth_id: int):
+def get_user_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
     try:
         user_id = user_repository.get_user_id_by_auth_id(auth_id)
         if not user_id:
-            return MessageResponse(
-                status_code=404, is_successful=False, data="User not found"
-            )
-        data = scenario_repository.get_user_scenarios(user_id)
-        if not data:
-            return MessageResponse(
-                status_code=404, is_successful=False, data="Not found any scenarios"
-            )
-
-        scenarios = [
-            ScenarioResponse.model_validate(row, from_attributes=True) for row in data
-        ]
-        return MessageResponse(
-            status_code=200,
-            is_successful=True,
-            data=[s.model_dump() for s in scenarios],
-        )
-
-    except HTTPException:
-        raise
+            return MessageResponse(status_code=404, is_successful=False, data="User not found")
+        
+        skip = (offset - 1) * limit
+        data = scenario_repository.get_user_scenarios(user_id, skip, limit)
+        
+        paginated_data = _format_paginated_data(data, offset, limit)
+        
+        return MessageResponse(status_code=200, is_successful=True, data=paginated_data)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
-
-def get_system_scenarios():
+def get_system_scenarios(offset: int = 1, limit: int = 10):
     try:
-        data = scenario_repository.get_system_scenarios()
-
-        scenarios = [
-            ScenarioResponse.model_validate(row, from_attributes=True) for row in data
-        ]
-        return MessageResponse(
-            status_code=200,
-            is_successful=True,
-            data=[s.model_dump() for s in scenarios],
-        )
-
-    except HTTPException:
-        raise
+        skip = (offset - 1) * limit
+        data = scenario_repository.get_system_scenarios(skip, limit)
+        
+        paginated_data = _format_paginated_data(data, offset, limit)
+        
+        return MessageResponse(status_code=200, is_successful=True, data=paginated_data)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
-
 
 def get_scenario(id: int, auth_id: int):
     try:

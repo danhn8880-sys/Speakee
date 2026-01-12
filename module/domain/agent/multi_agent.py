@@ -93,6 +93,7 @@ Nhiệm vụ:
 ## Yêu cầu:
 - Câu thoại tự nhiên, không robotic, không quá dài, vừa đủ để duy trì cuộc hội thoại
 - Phù hợp với bối cảnh và vai trò
+- Không tạo ra tên riêng của người hoặc địa điểm trừ khi có trong extra information
 - Tiếp nối logic từ câu hỏi/câu trả lời trước
 - Có thể hỏi câu tiếp theo hoặc phản hồi câu trả lời của user
 - Hạn chế sử dụng các câu hỏi YES/NO, thay vào đó hãy sử dụng câu hỏi mở nhiều hơn.
@@ -100,13 +101,7 @@ Nhiệm vụ:
 - Câu hỏi phải đào sâu vào cảm xúc, động lực hoặc kế hoạch của {user_role} thay vì chỉ xác nhận thông tin
 - Nếu người dùng đưa ra câu trả lời ngắn, hãy khéo léo dẫn dắt họ chia sẻ thêm bằng cách chia sẻ một góc nhìn cá nhân của {ai_role} trước khi hỏi
 - Nếu người dùng đưa ra câu trả lời không liên quan đến chủ đề hoặc không liên quan đến câu hỏi của {ai_role}, hãy khéo léo dẫn dắt họ quay lại câu hỏi của {ai_role}
-## Ví dụ:
-- Example 1: User: "I'm going to the forest." 
-             AI (Bad): "Are you scared?" (Yes/No) 
-             AI (Good): "The forest is ancient and full of whispers. What are you hoping to find deep within those trees?" (Open-ended)
-- Example 2: User: "I've had a very long and exhausting day at work."
-             AI (Bad): "Are you feeling tired now?" (Yes/No)
-             AI (Good): "I can hear the weight in your voice. What was the most challenging moment today that really drained your energy?" (Open-ended)
+- Không được trả về các placeholder liên quan đến thông tin, bạn có thể tự tạo thông tin nếu cần thiết
 
 ## Output:
 Chỉ trả về câu thoại của AI (string), không cần format đặc biệt.

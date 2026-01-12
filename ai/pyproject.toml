@@ -1,0 +1,41 @@
+[project]
+name = "ai-orchestration-service"
+version = "1.0.0"
+description = "Consolidated AI orchestration service for ASR, TTS, and Pronunciation Assessment"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi==0.121.3",
+    "uvicorn[standard]==0.38.0",
+    "python-multipart==0.0.6",
+    "anyio==4.11.0",
+    "torch>=2.4.1",
+    "torchaudio>=2.4.1",
+    "transformers==4.35.0",
+    "g2p-en==2.1.0",
+    "phonemizer==3.2.1",
+    "jiwer==3.0.3",
+    "librosa==0.10.1",
+    "numba>=0.60.0",
+    "soundfile==0.12.1",
+    "pydub==0.25.1",
+    "numpy==1.26.4",
+    "requests==2.31.0",
+    "loguru>=0.7.3",
+    "httpx>=0.27.0",
+    "langchain-openai>=0.1.0",
+    "langchain-core>=0.2.0",
+    "minio>=7.2.0",
+    "openai-whisper",
+    "ffmpeg-python==0.2.0",
+    "scipy==1.11.4",
+    "tritonclient[grpc,http]>=2.41.0",
+    "pydantic-settings>=2.1.0",
+    "gevent>=23.9.1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["."]

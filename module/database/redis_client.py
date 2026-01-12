@@ -4,6 +4,7 @@ Redis Client - Message Queue, Session Caching, Performance Cache
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 from datetime import datetime
@@ -170,6 +171,108 @@ class RedisClient:
 
         await self.redis.xack(self.stream_name, self.consumer_group, message_id)
         logger.debug(f"✓ Acked message: {message_id}")
+
+    async def get_pending_messages_for_session(
+        self, session_id: int
+    ) -> List[Dict[str, Any]]:
+        """
+        Get pending (unacknowledged) messages for a specific session from Redis Stream.
+
+        Args:
+            session_id: ID của session cần check
+
+        Returns:
+            List of pending messages for this session
+        """
+        if not self.redis:
+            raise RuntimeError("Redis not initialized")
+
+        try:
+            # Get pending messages in consumer group using XPENDING
+            # Format: XPENDING stream group [start end count] [consumer]
+            pending_info = await self.redis.xpending_range(
+                self.stream_name,
+                self.consumer_group,
+                min="-",
+                max="+",
+                count=100,  # Get up to 100 pending messages
+            )
+
+            # Filter messages by session_id
+            session_pending = []
+            for msg_info in pending_info:
+                # Get message details to check session_id
+                message_id = msg_info["message_id"]
+                try:
+                    # Read message content using XRANGE
+                    messages = await self.redis.xrange(
+                        self.stream_name, min=message_id, max=message_id, count=1
+                    )
+                    if messages:
+                        _, message_data = messages[0]
+                        msg_session_id = int(message_data.get("session_id", 0))
+                        if msg_session_id == session_id:
+                            session_pending.append(
+                                {
+                                    "message_id": message_id,
+                                    "consumer": msg_info.get("consumer"),
+                                    "time_since_delivered": msg_info.get(
+                                        "time_since_delivered"
+                                    ),
+                                    "data": message_data,
+                                }
+                            )
+                except Exception as e:
+                    logger.warning(f"Failed to read message {message_id}: {e}")
+
+            return session_pending
+        except Exception as e:
+            logger.error(f"Failed to get pending messages: {e}")
+            return []
+
+    async def wait_for_pending_tasks(
+        self, session_id: int, timeout: int = 30, poll_interval: float = 0.5
+    ) -> bool:
+        """
+        Wait for all pending feedback tasks for a session to complete.
+
+        Args:
+            session_id: ID của session
+            timeout: Maximum time to wait in seconds (default: 30s)
+            poll_interval: Time between checks in seconds (default: 0.5s)
+
+        Returns:
+            True if all tasks completed, False if timeout
+        """
+        if not self.redis:
+            logger.warning("Redis not initialized, skipping pending task check")
+            return True
+
+        start_time = asyncio.get_event_loop().time()
+        elapsed = 0
+
+        while elapsed < timeout:
+            pending = await self.get_pending_messages_for_session(session_id)
+
+            if not pending:
+                logger.info(f"✅ All feedback tasks completed for session {session_id}")
+                return True
+
+            logger.info(
+                f"⏳ Waiting for {len(pending)} pending task(s) for session {session_id}... "
+                f"({elapsed:.1f}s / {timeout}s)"
+            )
+
+            await asyncio.sleep(poll_interval)
+            elapsed = asyncio.get_event_loop().time() - start_time
+
+        # Timeout reached
+        pending = await self.get_pending_messages_for_session(session_id)
+        logger.warning(
+            f"⚠️ Timeout waiting for feedback tasks. "
+            f"Session {session_id} still has {len(pending)} pending task(s)"
+        )
+        return False
 
     # ========================================
     # SESSION CACHE

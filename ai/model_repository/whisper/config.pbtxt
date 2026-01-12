@@ -1,0 +1,25 @@
+name: "whisper"
+backend: "python"
+max_batch_size: 0
+
+input [
+  {
+    name: "input_features"
+    data_type: TYPE_FP32
+    dims: [ 80, 3000 ]
+  }
+]
+output [
+  {
+    name: "predicted_ids"
+    data_type: TYPE_INT32
+    dims: [ -1 ]
+  }
+]
+
+instance_group [
+  {
+    count: 1
+    kind: KIND_GPU
+  }
+]

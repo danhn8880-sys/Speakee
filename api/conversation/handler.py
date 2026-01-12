@@ -95,9 +95,9 @@ class ConversationHandler:
                 return os.getenv("AI_STT_URL")
             try:
                 socket.gethostbyname("ai-stt")
-                return "http://ai-stt:8002"
+                return "http://ai-orchestrator:8000/stt"
             except socket.gaierror:
-                return "http://localhost:8002"
+                return "http://localhost:5056/stt"
 
         def _get_tts_url():
             if os.getenv("TTS_API_URL"):
@@ -106,9 +106,9 @@ class ConversationHandler:
                 return os.getenv("AI_TTS_URL")
             try:
                 socket.gethostbyname("ai-tts")
-                return "http://ai-tts:8003"
+                return "http://ai-orchestrator:8000/tts"
             except socket.gaierror:
-                return "http://localhost:8003"
+                return "http://localhost:5056/tts"
 
         self.stt_api_url = _get_stt_url()
         self.tts_api_url = _get_tts_url()

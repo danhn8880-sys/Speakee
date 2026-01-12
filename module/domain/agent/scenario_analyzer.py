@@ -1,7 +1,7 @@
 import uuid
 from typing import Optional
-from module.ai.agent.client_langchain import LangChainClient
-from module.ai.agent.prompt import analyzer_system_prompt, analyzer_user_prompt
+from ai.agent.client_langchain import LangChainClient
+from ai.agent.prompt import analyzer_system_prompt, analyzer_user_prompt
 from api.schema.scenario import ScenarioAnalysis
 from module.utils.log import setup_logger
 

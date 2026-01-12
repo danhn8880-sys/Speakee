@@ -16,12 +16,10 @@ def _get_stt_api_url() -> str:
     # Auto-detect: try to resolve 'ai-stt' hostname
     # If it fails, we're probably running outside Docker
     try:
-        socket.gethostbyname("ai-stt")
-        # Can resolve, we're in Docker network
-        return "http://ai-stt:8002"
+        socket.gethostbyname("ai-orchestrator")
+        return "http://ai-orchestrator:8000/stt"
     except socket.gaierror:
-        # Cannot resolve, running outside Docker
-        return "http://localhost:8002"
+        return "http://localhost:5056/stt"
 
 # Get STT API URL from environment or use default
 STT_API_URL = _get_stt_api_url()

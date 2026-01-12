@@ -1,7 +1,8 @@
+from typing import Optional
 from fastapi_sqlalchemy import db
 from ..tables import Scenario, Session
 import json
-
+from sqlalchemy import desc
 
 def create_scenario(data: Scenario):
     try:
@@ -14,13 +15,16 @@ def create_scenario(data: Scenario):
         raise
 
 
-def get_all_scenarios(id: int):
+def get_all_scenarios(user_id: int, skip: int = 1, limit: int = 10):
+    
     return (
         db.session.query(Scenario)
-        .filter((Scenario.user_id == id) | (Scenario.user_id == 1))
+        .filter((Scenario.user_id == user_id) | (Scenario.user_id == 1))
+        .order_by(desc(Scenario.id))
+        .offset(skip) 
+        .limit(limit)
         .all()
     )
-
 
 def get_scenario_dict(id: int):
     """Get scenario as dict format for API responses"""
@@ -60,13 +64,25 @@ def update_scenario(id: int, data: Scenario):
         raise
 
 
-def get_user_scenarios(id: int):
-    return db.session.query(Scenario).filter((Scenario.user_id == id)).all()
+def get_user_scenarios(user_id: int, skip: int = 1, limit: int = 10):
+    return (
+        db.session.query(Scenario)
+        .filter(Scenario.user_id == user_id)
+        .order_by(desc(Scenario.id))
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
-
-def get_system_scenarios():
-    return db.session.query(Scenario).filter((Scenario.user_id == 1)).all()
-
+def get_system_scenarios(skip: int = 1, limit: int = 10):
+    return (
+        db.session.query(Scenario)
+        .filter(Scenario.user_id == 1)
+        .order_by(desc(Scenario.id))
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
 def get_scenario(id: int):
     return db.session.query(Scenario).filter(Scenario.id == id).one_or_none()

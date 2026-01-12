@@ -1,4 +1,4 @@
-from module.ai.stt.openai_whisper import WhisperBase
+from ai.stt.openai_whisper import WhisperBase
 
 test_audio_path = "/home/nguyenhuynh/Documents/english-ai/ai/test.wav"
 

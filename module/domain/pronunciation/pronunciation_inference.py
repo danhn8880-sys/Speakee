@@ -19,12 +19,10 @@ def _get_pronunciation_api_url() -> str:
     # Auto-detect: try to resolve 'ai-pronunciation' hostname
     # If it fails, we're probably running outside Docker
     try:
-        socket.gethostbyname("ai-pronunciation")
-        # Can resolve, we're in Docker network
-        return "http://ai-pronunciation:8001"
+        socket.gethostbyname("ai-orchestrator")
+        return "http://ai-orchestrator:8000/pronunciation"
     except socket.gaierror:
-        # Cannot resolve, running outside Docker
-        return "http://localhost:8001"
+        return "http://localhost:5056/pronunciation"
 
 # Get Pronunciation API URL from environment or use default
 PRONUNCIATION_API_URL = _get_pronunciation_api_url()

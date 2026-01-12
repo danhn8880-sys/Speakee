@@ -13,14 +13,30 @@ def create_session(data: Session):
         db.session.rollback()
         raise
 
-def get_all_sessions(user_id: int):
-    return db.session.query(Session).filter(Session.user_id == user_id).all()
+def get_all_sessions(user_id: int, skip: int = 0, limit: int = 10):
+    """Lấy danh sách session của user có phân trang"""
+    return (
+        db.session.query(Session)
+        .filter(Session.user_id == user_id)
+        .order_by(desc(Session.last_active), desc(Session.id))
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
 def get_session(session_id: int, user_id: int):
     return db.session.query(Session).filter((Session.id == session_id) & (Session.user_id == user_id)).first()
-    
-def get_session_by_scenario_id(scenario_id, user_id):
-    return db.session.query(Session).filter((Session.scenario_id == scenario_id) & (Session.user_id == user_id)).first()
+
+def get_sessions_by_scenario_id(scenario_id: int, user_id: int, skip: int = 0, limit: int = 10):
+    """Lấy danh sách các lần luyện tập của một kịch bản cụ thể"""
+    return (
+        db.session.query(Session)
+        .filter(Session.scenario_id == scenario_id, Session.user_id == user_id)
+        .order_by(desc(Session.id))
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
 def get_session_by_sentence(id: int):
     return db.session.query(Session).filter(Session.id == id).one_or_none()

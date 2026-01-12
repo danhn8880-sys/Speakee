@@ -17,6 +17,9 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - MINIO_ENDPOINT=minio:9000
       - DEV=false
+      - STT_API_URL=http://ai-orchestrator:8000/stt
+      - TTS_API_URL=http://ai-orchestrator:8000/tts
+      - PRONUNCIATION_API_URL=http://ai-orchestrator:8000/pronunciation
     volumes:
       - ./logs:/app/logs
     networks:
@@ -43,6 +46,9 @@ services:
       - MINIO_ENDPOINT=minio:9000
       - NUMBA_CACHE_DIR=/tmp/numba_cache
       - NUMBA_DISABLE_JIT=0
+      - STT_API_URL=http://ai-orchestrator:8000/stt
+      - TTS_API_URL=http://ai-orchestrator:8000/tts
+      - PRONUNCIATION_API_URL=http://ai-orchestrator:8000/pronunciation
     volumes:
       - ./logs:/app/logs
     networks:
@@ -90,126 +96,78 @@ services:
       timeout: 5s
       retries: 10
       start_period: 5s
-  pronunciation:
+  
+  ai-service:
     build:
-      context: ./module/ai/pronunciation
+      context: ./ai
       dockerfile: Dockerfile
-    image: english-ai-pronunciation:latest
+    image: english-ai-service:latest
     pull_policy: build
-    container_name: ai-pronunciation
+    container_name: ai-orchestrator
     ports:
-      - "8001:8001"
+      - "5056:8000"
     env_file:
-      - module/ai/pronunciation/.env
-    environment:
-      - PYTHONPATH=/app
-      - TRANSFORMERS_CACHE=/app/.cache/pronunciation
-      - HF_HOME=/app/.cache/pronunciation
-      - DEVICE=cuda
-      - STT_API_URL=http://ai-stt:8002
-      - TTS_API_URL=http://ai-tts:8003
-      - MINIO_ENDPOINT=minio:9000
-      - MINIO_PUBLIC_URL=${MINIO_PUBLIC_URL}
-    volumes:
-      - ./module/ai/pronunciation/audio:/app/audio
-      - ~/.cache/huggingface:/app/.cache/huggingface
-    restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          memory: 6G
-        reservations:
-          memory: 3G
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-    runtime: nvidia
-    healthcheck:
-      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8001/health', timeout=5)"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - english-ai-network
-
-  stt:
-    build:
-      context: ./module/ai/stt
-      dockerfile: Dockerfile
-    image: english-ai-stt:latest
-    pull_policy: build
-    container_name: ai-stt
-    ports:
-      - "8002:8002"
-    env_file:
-      - module/ai/stt/.env
-    environment:
-      - PYTHONPATH=/app
-      - TRANSFORMERS_CACHE=/app/.cache/stt
-      - HF_HOME=/app/.cache/stt
-      - DEVICE=cuda
-    volumes:
-      - ~/.cache/huggingface:/app/.cache/huggingface
-    restart: unless-stopped
-    deploy:
-      resources:
-        limits:
-          memory: 4G
-        reservations:
-          memory: 2G
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-    runtime: nvidia
-    healthcheck:
-      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8002/health', timeout=5)"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - english-ai-network
-
-  tts:
-    build:
-      context: ./module/ai/tts/chatterbox
-      dockerfile: Dockerfile
-    image: english-ai-tts:latest
-    pull_policy: build
-    container_name: ai-tts
-    ports:
-      - "8003:8003"
+      - ai/pronunciation/.env
     environment:
       - PYTHONPATH=/app
       - TRANSFORMERS_CACHE=/app/.cache/huggingface
       - HF_HOME=/app/.cache/huggingface
       - DEVICE=cuda
+      - TRITON_URL=triton-server:8001
+      - TRITON_ASR_URL=triton-server:8001
+      - TRITON_TTS_URL=triton-server:8001
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_PUBLIC_URL=${MINIO_PUBLIC_URL}
     volumes:
+      - ./ai/pronunciation/audio:/app/audio
       - ~/.cache/huggingface:/app/.cache/huggingface
-      - ./module/ai/tts/chatterbox/audio:/app/audio
+    depends_on:
+      - triton-server
+      - minio
     restart: unless-stopped
     deploy:
       resources:
         limits:
-          memory: 4G
+          memory: 8G
         reservations:
-          memory: 2G
+          memory: 4G
           devices:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
     runtime: nvidia
     healthcheck:
-      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8003/health', timeout=5)"]
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/', timeout=5)"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 60s
     networks:
       - english-ai-network
+
+  triton-server:
+    build:
+      context: ./ai
+      dockerfile: Triton.Dockerfile
+    container_name: trident-server
+    ports:
+      - "8001:8001"
+      - "8002:8002"
+    # Model repository is now copied into the image instead of mounted
+    # volumes:
+    #   - ./ai/model_repository:/models
+    command: ["tritonserver", "--model-repository=/models", "--log-verbose=1"]
+    runtime: nvidia
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      - english-ai-network
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
