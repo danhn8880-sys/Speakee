@@ -44,11 +44,39 @@ fi
 echo "🔗 Starting port forwarding to $SSH_HOST..."
 echo "   Ports: $SSH_FORWARD_PORTS"
 
+# First, test SSH connection (with timeout) to see if authentication works
+echo "   Testing SSH connection (you may need to enter password)..."
+if ! ssh -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new "$SSH_HOST" exit; then
+    echo ""
+    echo "❌ SSH connection failed!"
+    echo "   Possible causes:"
+    echo "   - Wrong password"
+    echo "   - SSH key not configured for $SSH_HOST"
+    echo "   - Server is unreachable"
+    echo "   - Cloudflare Access not authenticated"
+    echo ""
+    echo "   To fix, try:"
+    echo "   1. Run: ssh $SSH_HOST (to test manually)"
+    echo "   2. Check ~/.ssh/config for IdentityFile"
+    echo "   3. Run: cloudflared access login $SSH_HOST"
+    exit 1
+fi
+
+echo "   SSH connection OK, starting tunnel..."
+
 # Start SSH tunnel in background
 $SSH_CMD
 
 if [ $? -eq 0 ]; then
-    echo "✅ Port forwarding started successfully!"
+    # Wait a moment and verify tunnel is running
+    sleep 1
+    if pgrep -f "ssh.*$SSH_HOST" > /dev/null 2>&1; then
+        echo "✅ Port forwarding started successfully!"
+    else
+        echo "❌ SSH tunnel started but died immediately"
+        echo "   Check if ports are already in use locally"
+        exit 1
+    fi
 else
     echo "❌ Failed to start port forwarding"
     exit 1
