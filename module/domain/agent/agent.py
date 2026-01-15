@@ -3,6 +3,7 @@ from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from pydantic import BaseModel
 from module.utils.log import setup_logger
+from settings import settings
 
 logger = setup_logger(__name__)
 
@@ -10,18 +11,18 @@ logger = setup_logger(__name__)
 class Agent:
     def __init__(
         self,
-        model: str = "Qwen/Qwen2.5-14B-Instruct-GPTQ-Int4",
-        base_url: str = "https://llm.bkhightech.net/v1",
-        api_key: str = "sk-vllm-bkhightech",
+        model: str = None,
+        base_url: str = None,
+        api_key: str = None,
         temperature: float = 0,
         max_completion_tokens: int = 7000,
         default_headers: Optional[Dict[str, str]] = None,
         timeout: Optional[int] = 300,
     ) -> None:
         self.model = ChatOpenAI(
-            model=model,
-            base_url=base_url,
-            api_key=api_key,
+            model=model or settings.BK_LLM_MODEL,
+            base_url=base_url or settings.BK_LLM_BASE_URL,
+            api_key=api_key or settings.BK_API_KEY,
             temperature=temperature,
             max_completion_tokens=max_completion_tokens,
             default_headers={"User-Agent": "Mozilla/5.0"},

@@ -26,7 +26,7 @@ from module.database.postgre.tables import Sentence
 # Add project root để import modules
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
-from module.domain.feedback.feedback_pipeline import FeedbackPipeline
+from module.domain.feedback.feedback import Feedback
 from settings import settings
 
 # ========================================
@@ -58,11 +58,11 @@ app.conf.update(
 
 
 def get_feedback_pipeline():
-    """Lazy load FeedbackPipeline để tránh import lúc startup"""
+    """Lazy load Feedback để tránh import lúc startup"""
     try:
-        return FeedbackPipeline()
+        return Feedback()
     except Exception as e:
-        logger.error(f"Failed to load FeedbackPipeline: {e}")
+        logger.error(f"Failed to load Feedback: {e}")
         return None
 
 
@@ -95,7 +95,7 @@ def process_conversation_message(
     """
     Xử lý một conversation message:
     1. Decode audio từ base64
-    2. Scoring với FeedbackPipeline
+    2. Scoring với Feedback
     3. Upload audio lên MinIO
     4. Save feedback vào PostgreSQL
 
@@ -131,7 +131,7 @@ def process_conversation_message(
             except Exception as e:
                 logger.error(f"Failed to decode AI audio [{i}]: {e}")
 
-    # 2. Scoring với FeedbackPipeline
+    # 2. Scoring với Feedback
     conversation_history = []
 
     for text in ai_text:
@@ -144,8 +144,8 @@ def process_conversation_message(
         pipeline = get_feedback_pipeline()
         if pipeline:
             try:
-                logger.info("🎯 Running FeedbackPipeline.analyze()...")
-                # FeedbackPipeline.analyze là async, cần wrap
+                logger.info("🎯 Running Feedback.analyze()...")
+                # Feedback.analyze là async, cần wrap
                 import asyncio
 
                 current_ai_text = ai_text[0] if ai_text else ""

@@ -54,7 +54,15 @@ class BareBaseModel(TableNameMixin, Base):
 # 1. Auth (không có FK)
 class Auth(BareBaseModel):
     email: Mapped[Optional[str]] = mapped_column(String, unique=True, index=True)
-    hash_pass: Mapped[Optional[str]] = mapped_column(String)
+    hash_pass: Mapped[Optional[str]] = mapped_column(
+        String, nullable=True
+    )  # Nullable for OAuth users
+    provider: Mapped[str] = mapped_column(
+        String, default="email", index=True
+    )  # email, google, etc.
+    google_id: Mapped[Optional[str]] = mapped_column(
+        String, nullable=True, index=True
+    )  # Google user ID
     user: Mapped[Optional["User"]] = relationship(
         "User", back_populates="auth", uselist=False
     )
@@ -73,6 +81,16 @@ class User(BareBaseModel):
     auth: Mapped[Optional["Auth"]] = relationship("Auth", back_populates="user")
     sessions: Mapped[list["Session"]] = relationship("Session", back_populates="user")
     scenario: Mapped[list["Scenario"]] = relationship("Scenario", back_populates="user")
+    notification_subscriptions: Mapped[list["NotificationSubscription"]] = relationship(
+        "NotificationSubscription", back_populates="user"
+    )
+    notifications: Mapped[list["Notification"]] = relationship(
+        "Notification", back_populates="user"
+    )
+
+class ScenarioType(BareBaseModel):
+    type_name: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    scenarios: Mapped[list["Scenario"]] = relationship("Scenario", back_populates="scenario_type")
 
 
 # 4. Scenario (FK đến Role)
@@ -90,6 +108,14 @@ class Scenario(BareBaseModel):
         "Session", back_populates="scenario"
     )
     user: Mapped[Optional["User"]] = relationship("User", back_populates="scenario")
+
+    type_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("scenariotypes.id", ondelete="SET NULL")
+    )
+
+    scenario_type: Mapped[Optional["ScenarioType"]] = relationship(
+        "ScenarioType", back_populates="scenarios"
+    )
 
 
 # 5. Session (FK đến Scenario và User)
@@ -131,3 +157,44 @@ class Sentence(BareBaseModel):
     accuracy_feedback: Mapped[Optional[AccuracyFeedback]] = mapped_column(JSONB)
     development_feedback: Mapped[Optional[DevelopmentFeedback]] = mapped_column(JSONB)
     vocabulary_feedback: Mapped[Optional[VocabularyFeedback]] = mapped_column(JSONB)
+
+
+# 7. NotificationSubscription (FK đến User)
+class NotificationSubscription(BareBaseModel):
+    """Store Web Push subscriptions for users"""
+
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    endpoint: Mapped[str] = mapped_column(String, unique=True, index=True)
+    p256dh_key: Mapped[str] = mapped_column(String)  # Encryption key
+    auth_key: Mapped[str] = mapped_column(String)  # Auth secret
+    user_agent: Mapped[Optional[str]] = mapped_column(String)  # Browser/device info
+    is_active: Mapped[bool] = mapped_column(default=True)
+
+    # Relationships
+    user: Mapped["User"] = relationship(
+        "User", back_populates="notification_subscriptions"
+    )
+
+
+# 8. Notification (FK đến User)
+class Notification(BareBaseModel):
+    """Store notification history"""
+
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    type: Mapped[str] = mapped_column(
+        String, index=True
+    )  # 'daily_reminder', 'streak', 'achievement', etc.
+    title: Mapped[str] = mapped_column(String)
+    body: Mapped[str] = mapped_column(String)
+    data: Mapped[Optional[dict]] = mapped_column(JSONB)  # Extra payload
+
+    is_read: Mapped[bool] = mapped_column(default=False)
+    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime, index=True)
+    read_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+
+    # Relationships
+    user: Mapped["User"] = relationship("User", back_populates="notifications")

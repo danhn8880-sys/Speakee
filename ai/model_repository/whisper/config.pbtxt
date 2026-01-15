@@ -1,6 +1,6 @@
 name: "whisper"
 backend: "python"
-max_batch_size: 0
+max_batch_size: 8
 
 input [
   {
@@ -9,17 +9,50 @@ input [
     dims: [ 80, 3000 ]
   }
 ]
+
 output [
   {
-    name: "predicted_ids"
-    data_type: TYPE_INT32
-    dims: [ -1 ]
+    name: "TEXT"
+    data_type: TYPE_STRING
+    dims: [ 1 ]
   }
 ]
 
+# Dynamic batching for variable-length outputs
+dynamic_batching {
+  preferred_batch_size: [ 1, 2, 4, 8 ]
+  max_queue_delay_microseconds: 10000
+}
+
+# Multiple instances for concurrency
 instance_group [
   {
     count: 1
     kind: KIND_GPU
+    gpus: [ 0 ]
   }
 ]
+
+# Model warmup
+model_warmup [
+  {
+    name: "warmup_sample"
+    batch_size: 1
+    inputs: {
+      key: "input_features"
+      value: {
+        data_type: TYPE_FP32
+        dims: [ 80, 3000 ]
+        zero_data: true
+      }
+    }
+  }
+]
+
+# NOTE: CUDA graphs temporarily disabled to isolate config issue
+# optimization {
+#   cuda {
+#     graphs: true
+#   }
+# }
+

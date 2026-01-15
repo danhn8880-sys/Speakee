@@ -21,4 +21,23 @@ data/minio
 data/postgre
 data/redis
 
+secrets/*
 *.log
+
+*/.env.dev
+*/.env.prod
+
+*.mp4
+*.wav
+
+# AI Model files
+*.onnx
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.h5
+*.pkl
+*.ckpt
+ai/model_repository/*/1/model*
+ai/tts/chatterbox/checkpoints/

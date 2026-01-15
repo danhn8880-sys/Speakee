@@ -173,7 +173,7 @@ async def create_scenario(
 def _format_paginated_data(data: list, offset: int, limit: int):
     if not data:
         return {
-            "items": [],
+            "data": [],
             "has_more": False,
             "current_page": offset
         }
@@ -201,8 +201,12 @@ def get_all_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
         data = scenario_repository.get_all_scenarios(user_id, skip, limit)
         
         paginated_data = _format_paginated_data(data, offset, limit)
-        
-        return MessageResponse(status_code=200, is_successful=True, data=paginated_data)
+        data = paginated_data.get("items")
+        metadata = {}
+        metadata["has_more"] = paginated_data.get("has_more", False)
+        metadata["current_page"] = paginated_data.get("current_page", 1)
+
+        return MessageResponse(status_code=200, is_successful=True, data=data, metadata=metadata)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
@@ -216,8 +220,13 @@ def get_user_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
         data = scenario_repository.get_user_scenarios(user_id, skip, limit)
         
         paginated_data = _format_paginated_data(data, offset, limit)
-        
-        return MessageResponse(status_code=200, is_successful=True, data=paginated_data)
+        data = paginated_data.get("items")
+        metadata = {}
+        metadata["has_more"] = paginated_data.get("has_more", False)
+        metadata["current_page"] = paginated_data.get("current_page", 1)
+
+
+        return MessageResponse(status_code=200, is_successful=True, data=data, metadata=metadata)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
@@ -227,8 +236,13 @@ def get_system_scenarios(offset: int = 1, limit: int = 10):
         data = scenario_repository.get_system_scenarios(skip, limit)
         
         paginated_data = _format_paginated_data(data, offset, limit)
+        data = paginated_data.get("items")
+        metadata = {}
+        metadata["has_more"] = paginated_data.get("has_more", False)
+        metadata["current_page"] = paginated_data.get("current_page", 1)
+
         
-        return MessageResponse(status_code=200, is_successful=True, data=paginated_data)
+        return MessageResponse(status_code=200, is_successful=True, data=data, metadata=metadata)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 

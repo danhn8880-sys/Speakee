@@ -4,13 +4,19 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.responses import Response, JSONResponse
 from module.utils import jwttoken
 from jose import JWTError
+from module.utils.log import setup_logger
+
+logger = setup_logger(__name__)
+
 
 class AuthMiddleware(BaseHTTPMiddleware):
     def __init__(self, app, exempt_paths: Iterable[str] | None = None):
         super().__init__(app)
         self.exempt_paths = set(exempt_paths or [])
 
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+    async def dispatch(
+        self, request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         path = request.url.path
         if path in self.exempt_paths:
             return await call_next(request)
@@ -28,17 +34,28 @@ class AuthMiddleware(BaseHTTPMiddleware):
         header_token = request.headers.get("Authorization")
         token = cookie_token or header_token
         if not token:
-            print("No token found")
-            return JSONResponse(status_code=401, content={"status_code": 401, "is_successful": False, "data": "Unauthorized"})
+            logger.error("No token found")
+            return JSONResponse(
+                status_code=401,
+                content={
+                    "status_code": 401,
+                    "is_successful": False,
+                    "data": "Unauthorized",
+                },
+            )
 
         try:
             token_data = jwttoken.verify_token(token)
             request.state.auth_id = token_data.auth_id
         except JWTError:
-            print("Invalid token")
-            return JSONResponse(status_code=401, content={"status_code": 401, "is_successful": False, "data": "Unauthorized"})
+            logger.error("Invalid token")
+            return JSONResponse(
+                status_code=401,
+                content={
+                    "status_code": 401,
+                    "is_successful": False,
+                    "data": "Unauthorized",
+                },
+            )
 
         return await call_next(request)
-
-
-

@@ -1,16 +1,13 @@
 import os
 import json
 from dotenv import load_dotenv
+from pydantic import computed_field
 from pydantic_settings import BaseSettings
+from typing import Literal
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__)))
 load_dotenv()
 
-POSTGRES_USER = os.getenv("POSTGRES_USER")
-POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD")
-POSTGRES_DB = os.getenv("POSTGRES_DB")
-POSTGRES_PORT = os.getenv("POSTGRES_PORT")
-POSTGRES_HOST = os.getenv("POSTGRES_HOST", "localhost")
 
 origins = [
     o.strip()
@@ -20,23 +17,59 @@ origins = [
     if o.strip()
 ]
 
-IS_DEV = os.getenv("DEV", "false").lower() == "true"
+
+def _read_vapid_key(filepath: str) -> str:
+    """Read VAPID key from file"""
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return ""
 
 
 class Settings(BaseSettings):
     """Cấu hình Server"""
 
-    DEV: bool = IS_DEV
-    API_PREFIX: str = "/be/v1"
+    ENVIRONMENT: Literal["development", "production"] = "development"
+
+    # 2. Khai báo thông tin Database cho cả 2 môi trường
+    POSTGRES_SERVER: str
+    POSTGRES_PORT: int
+
+    # Production Database
+    POSTGRES_DB: str = ""
+    POSTGRES_USER: str = ""
+    POSTGRES_PASSWORD: str = ""
+
+    # Development Database
+    POSTGRES_DEV_DB: str = ""
+    POSTGRES_USER_DEV: str = ""
+    POSTGRES_PASSWORD_DEV: str = ""
+
+    # 3. Tự động tính toán DATABASE_URL dựa trên ENVIRONMENT
+    @computed_field
+    @property
+    def DATABASE_URL(self) -> str:
+        if self.ENVIRONMENT == "production":
+            user = self.POSTGRES_USER
+            password = self.POSTGRES_PASSWORD
+            db_name = self.POSTGRES_DB
+        else:
+            user = self.POSTGRES_USER_DEV
+            password = self.POSTGRES_PASSWORD_DEV
+            db_name = self.POSTGRES_DEV_DB
+        connection = f"postgresql://{user}:{password}@{self.POSTGRES_SERVER}:{self.POSTGRES_PORT}/{db_name}"
+        return connection
+
+    API_PREFIX: str = "/api/v1"
     BACKEND_CORS_ORIGINS: list[str] = origins
-    DATABASE_URL: str = (
-        f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
-    )
 
     """Cấu hình JWT"""
-    ACCESS_TOKEN_EXPIRE_SECONDS: int = int(os.getenv("EXPIRE_TIME"))
+    ACCESS_TOKEN_EXPIRE_SECONDS: int = int(
+        os.getenv("EXPIRE_TIME", str(60 * 60 * 24 * 7))
+    )
     REFRESH_TOKEN_EXPIRE_SECONDS: int = int(
-        os.getenv("REFRESH_EXPIRE_TIME", "43200")
+        os.getenv("REFRESH_EXPIRE_TIME", str(60 * 60 * 24 * 30))
     )  # mặc định 30 ngày (43200 phút)
     SECRET_KEY: str = os.getenv("SECRET_KEY")
     SECURITY_ALGORITHM: str = os.getenv("ALGORITHM")
@@ -45,10 +78,17 @@ class Settings(BaseSettings):
     LOGGING_CONFIG_FILE: str = os.path.join(BASE_DIR, "logging.ini")
 
     """Cấu hình cookie"""
+
     # Development (HTTP): Secure=False, SameSite=Lax
     # Production (HTTPS): Secure=True, SameSite=None
-    COOKIE_SECURE: bool = not IS_DEV
-    COOKIE_SAMESITE: str = "lax" if IS_DEV else "none"
+    @property
+    def COOKIE_SECURE(self) -> bool:
+        return self.ENVIRONMENT == "production"
+
+    @property
+    def COOKIE_SAMESITE(self) -> str:
+        return "lax" if self.ENVIRONMENT == "development" else "none"
+
     COOKIE_DOMAIN: str | None = None  # host-only cookie tại API domain
     COOKIE_PATH: str = "/"
 
@@ -61,9 +101,9 @@ class Settings(BaseSettings):
     REDIS_CONSUMER_GROUP: str = os.getenv("REDIS_CONSUMER_GROUP", "worker_group")
 
     """Cấu hình MinIO"""
-    MINIO_ENDPOINT: str = os.getenv("MINIO_ENDPOINT", "localhost:9010")
-    MINIO_ACCESS_KEY: str = os.getenv("MINIO_ACCESS_KEY", "minioadmin")
-    MINIO_SECRET_KEY: str = os.getenv("MINIO_SECRET_KEY", "minioadmin")
+    MINIO_ENDPOINT: str = os.getenv("MINIO_ENDPOINT")
+    MINIO_ACCESS_KEY: str = os.getenv("MINIO_ACCESS_KEY")
+    MINIO_SECRET_KEY: str = os.getenv("MINIO_SECRET_KEY")
     MINIO_SECURE: bool = os.getenv("MINIO_SECURE", "false").lower() == "true"
     PRESIGNED_URL_EXPIRY: int = int(os.getenv("MINIO_PRESIGNED_URL_EXPIRY", "3600"))
     MINIO_AUDIO_BUCKET: str = os.getenv("MINIO_AUDIO_BUCKET", "audio-files")
@@ -72,6 +112,25 @@ class Settings(BaseSettings):
     MINIO_PUBLIC_URL: str = os.getenv("MINIO_PUBLIC_URL")
 
     API_KEYS_LIST: list[str] = json.loads(os.getenv("API_KEYS_GEMINI"))
+
+    """Cấu hình BK LLM"""
+    BK_LLM_MODEL: str = os.getenv("BK_LLM_MODEL")
+    BK_LLM_BASE_URL: str = os.getenv("BK_LLM_BASE_URL")
+    BK_API_KEY: str = os.getenv("BK_API_KEY")
+
+    """Cấu hình Google OAuth"""
+    GOOGLE_CLIENT_ID: str = os.getenv("GOOGLE_CLIENT_ID")
+    GOOGLE_CLIENT_SECRET: str = os.getenv("GOOGLE_CLIENT_SECRET")
+    GOOGLE_REDIRECT_URI: str = os.getenv("GOOGLE_REDIRECT_URI")
+
+    """Cấu hình Web Push Notifications"""
+
+    VAPID_PRIVATE_KEY: str = _read_vapid_key("private_key.pem")  # PEM for pywebpush
+    VAPID_PUBLIC_KEY_PEM: str = _read_vapid_key("public_key.pem")  # PEM for pywebpush
+    VAPID_PUBLIC_KEY: str = _read_vapid_key(
+        "public_key_web.txt"
+    )  # Web-push format for frontend
+    VAPID_CLAIM_EMAIL: str = os.getenv("VAPID_CLAIM_EMAIL")
 
 
 settings = Settings()

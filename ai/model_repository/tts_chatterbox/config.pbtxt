@@ -1,14 +1,21 @@
 name: "tts_chatterbox"
 backend: "python"
-max_batch_size: 0
+max_batch_size: 4
 
 input [
   {
     name: "TEXT"
     data_type: TYPE_STRING
     dims: [ 1 ]
+  },
+  {
+    name: "MODE"
+    data_type: TYPE_STRING
+    dims: [ 1 ]
+    optional: true
   }
 ]
+
 output [
   {
     name: "AUDIO"
@@ -17,9 +24,21 @@ output [
   }
 ]
 
+# Dynamic batching for text inputs
+dynamic_batching {
+  preferred_batch_size: [ 1, 2, 4 ]
+  max_queue_delay_microseconds: 10000
+}
+
+# Multiple instances for concurrency
 instance_group [
   {
     count: 1
     kind: KIND_GPU
+    gpus: [ 0 ]
   }
 ]
+
+# NOTE: Warmup disabled for TTS due to STRING input complexity
+# Will implement proper binary warmup format later if needed
+

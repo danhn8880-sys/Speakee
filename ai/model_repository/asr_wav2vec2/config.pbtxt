@@ -1,6 +1,7 @@
 name: "asr_wav2vec2"
-platform: "onnxruntime_onnx"
-max_batch_size: 8
+backend: "python"
+max_batch_size: 16
+
 input [
   {
     name: "input_values"
@@ -8,19 +9,43 @@ input [
     dims: [ -1 ]
   }
 ]
+
 output [
   {
-    name: "logits"
-    data_type: TYPE_FP32
-    dims: [ -1, 392 ]
+    name: "phonemes"
+    data_type: TYPE_STRING
+    dims: [ 1 ]
   }
 ]
+
+# Dynamic batching optimization
+dynamic_batching {
+  preferred_batch_size: [ 4, 8, 16 ]
+  max_queue_delay_microseconds: 5000
+}
+
+# Multiple instances for concurrency
 instance_group [
   {
     count: 1
     kind: KIND_GPU
+    gpus: [ 0 ]
   }
 ]
-dynamic_batching {
-  max_queue_delay_microseconds: 100
-}
+
+# Model warmup to prevent cold starts
+model_warmup [
+  {
+    name: "warmup_sample"
+    batch_size: 1
+    inputs: {
+      key: "input_values"
+      value: {
+        data_type: TYPE_FP32
+        dims: [ 16000 ]
+        zero_data: true
+      }
+    }
+  }
+]
+

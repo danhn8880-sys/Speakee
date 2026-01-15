@@ -184,7 +184,8 @@ def get_all_sessions(auth_id: int, offset: int = 1, limit: int = 10):
             return MessageResponse(
                 status_code=200, 
                 is_successful=True, 
-                data={"items": [], "has_more": False, "current_page": offset}
+                data=[],
+                metadata={"has_more": False, "current_page": offset}
             )
 
         detailed_sessions = []
@@ -213,11 +214,11 @@ def get_all_sessions(auth_id: int, offset: int = 1, limit: int = 10):
         return MessageResponse(
             status_code=200,
             is_successful=True,
-            data={
-                "items": [s.model_dump() for s in detailed_sessions],
+            data=[s.model_dump() for s in detailed_sessions],
+            metadata={
                 "has_more": has_more,
                 "current_page": offset
-            },
+            }
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
@@ -228,11 +229,10 @@ def _calculate_session_score(session_id: int):
     if not sentences:
         return None
         
-    scores = {"p": [], "f": [], "a": [], "d": [], "v": []}
+    scores = {"p": [], "a": [], "d": [], "v": []}
     for s in sentences:
-        for key, feedback in [("p", s.pronunciation_feedback), ("f", s.fluency_feedback), 
-                             ("a", s.accuracy_feedback), ("d", s.development_feedback), 
-                             ("v", s.vocabulary_feedback)]:
+        for key, feedback in [("p", s.pronunciation_feedback), ("a", s.accuracy_feedback), 
+                             ("d", s.development_feedback), ("v", s.vocabulary_feedback)]:
             score = None
             if feedback:
                 if hasattr(feedback, "score") and feedback.score is not None:
@@ -244,10 +244,13 @@ def _calculate_session_score(session_id: int):
 
     def avg(lst): return sum(lst) / len(lst) if lst else 0
     
+    # Backend returns 0-10 scale, convert to 0-100 for frontend
+    # New weights: pronunciation 30%, accuracy 30%, development 20%, vocabulary 20%
     return round(
-        avg(scores["p"]) * 0.25 + avg(scores["f"]) * 0.20 + 
-        avg(scores["a"]) * 0.25 + avg(scores["d"]) * 0.15 + 
-        avg(scores["v"]) * 0.15, 1
+        (avg(scores["p"]) * 10) * 0.30 + 
+        (avg(scores["a"]) * 10) * 0.30 + 
+        (avg(scores["d"]) * 10) * 0.20 + 
+        (avg(scores["v"]) * 10) * 0.20, 1
     )
 
 
@@ -269,8 +272,8 @@ def get_sessions_by_scenario_id(scenario_id: int, auth_id: int, offset: int = 1,
         return MessageResponse(
             status_code=200,
             is_successful=True,
-            data={
-                "items": [s.model_dump() for s in sessions],
+            data=[s.model_dump() for s in sessions],
+            metadata={
                 "has_more": has_more,
                 "current_page": offset
             }
@@ -599,8 +602,8 @@ async def get_session_feedback(id: int, auth_id: int):
                 )
             )
 
-        # Calculate averages
-        avg_fluency = total_fluency / count_fluency if count_fluency > 0 else 0
+        # Calculate averages (backend returns 0-10 scale)
+        avg_fluency = 0  # Fluency not evaluated anymore
         avg_pronunciation = (
             total_pronunciation / count_pronunciation if count_pronunciation > 0 else 0
         )
@@ -612,22 +615,27 @@ async def get_session_feedback(id: int, auth_id: int):
             total_vocabulary / count_vocabulary if count_vocabulary > 0 else 0
         )
 
-        # Calculate overall score with weights (same as FeedbackPipeline)
-        # pronunciation: 25%, fluency: 20%, accuracy: 25%, development: 15%, vocabulary: 15%
+        # Convert to 0-100 scale for frontend (multiply by 10)
+        avg_pronunciation_100 = avg_pronunciation * 10
+        avg_accuracy_100 = avg_accuracy * 10
+        avg_development_100 = avg_development * 10
+        avg_vocabulary_100 = avg_vocabulary * 10
+
+        # Calculate overall score with new weights (4 criteria, no fluency)
+        # pronunciation: 30%, accuracy: 30%, development: 20%, vocabulary: 20%
         overall_score = (
-            avg_pronunciation * 0.25
-            + avg_fluency * 0.20
-            + avg_accuracy * 0.25
-            + avg_development * 0.15
-            + avg_vocabulary * 0.15
+            avg_pronunciation_100 * 0.30
+            + avg_accuracy_100 * 0.30
+            + avg_development_100 * 0.20
+            + avg_vocabulary_100 * 0.20
         )
 
-        # Round scores for comments (use integer for lookup)
-        rounded_fluency = round(avg_fluency)
-        rounded_pronunciation = round(avg_pronunciation)
-        rounded_accuracy = round(avg_accuracy)
-        rounded_development = round(avg_development)
-        rounded_vocabulary = round(avg_vocabulary)
+        # Round scores for comments (use 0-100 scale divided by 10 for lookup)
+        rounded_fluency = 0  # Not evaluated
+        rounded_pronunciation = round(avg_pronunciation_100 / 10)
+        rounded_accuracy = round(avg_accuracy_100 / 10)
+        rounded_development = round(avg_development_100 / 10)
+        rounded_vocabulary = round(avg_vocabulary_100 / 10)
 
         feedback_response = SessionFeedbackResponse(
             fluency_comment=get_fluency_comment(rounded_fluency),
@@ -640,11 +648,11 @@ async def get_session_feedback(id: int, auth_id: int):
             start_time=session.start_time,
             end_time=session.end_time,
             overall_score=round(overall_score, 1),
-            fluency_score=round(avg_fluency, 1),
-            pronunciation_score=round(avg_pronunciation, 1),
-            accuracy_score=round(avg_accuracy, 1),
-            development_score=round(avg_development, 1),
-            vocabulary_score=round(avg_vocabulary, 1),
+            fluency_score=0,  # Not evaluated
+            pronunciation_score=round(avg_pronunciation_100, 1),
+            accuracy_score=round(avg_accuracy_100, 1),
+            development_score=round(avg_development_100, 1),
+            vocabulary_score=round(avg_vocabulary_100, 1),
             sentences=sentence_details,
         )
 

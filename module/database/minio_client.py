@@ -242,6 +242,26 @@ class MinioClient:
             logger.error(f"❌ Error downloading audio {object_name}: {e}")
             raise
 
+    def get_public_audio_url(
+        self,
+        object_name: str,
+        bucket_name: Optional[str] = None,
+    ) -> str:
+        """
+        Get public URL for audio file (for public prefixes like pronunciation/)
+
+        Args:
+            object_name: Tên object trên MinIO (e.g., "pronunciation/word.wav")
+            bucket_name: Tên bucket (default: audio-files)
+
+        Returns:
+            str: Public URL
+        """
+        bucket = bucket_name or settings.MINIO_AUDIO_BUCKET
+        url = f"{settings.MINIO_PUBLIC_URL}/{bucket}/{object_name}"
+        logger.debug(f"Generated public URL for audio: {object_name}")
+        return url
+
     def get_presigned_url(
         self,
         object_name: str,

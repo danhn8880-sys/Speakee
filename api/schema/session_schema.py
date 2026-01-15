@@ -116,3 +116,15 @@ class SessionWithDetailsResponse(BaseModel):
 
     # Overall score (calculated from feedback)
     overall_score: Optional[float] = None
+
+
+class TrackingPoint(BaseModel):
+    label: str  # e.g., "08:00", "2024-01-14", "January"
+    count: int
+    total_duration: float  # in minutes
+
+
+class TrackingResponse(BaseModel):
+    total_sessions: int
+    total_duration: float  # in minutes
+    chart_data: List[TrackingPoint]

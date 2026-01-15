@@ -1,10 +1,12 @@
 import os
 from loguru import logger
+from pathlib import Path
+from settings import BASE_DIR
 
 
 def setup_logger(name: str = __name__):
     # Đảm bảo thư mục logs tồn tại
-    log_dir = os.getenv("LOG_DIR", "logs")
+    log_dir = Path(BASE_DIR) / "logs"
 
     try:
         os.makedirs(log_dir, exist_ok=True)
@@ -18,7 +20,6 @@ def setup_logger(name: str = __name__):
             encoding="utf-8",
             enqueue=True,  # Thread-safe logging
         )
-        logger.info(f"📝 Logging to file: {log_file}")
     except (PermissionError, OSError) as e:
         # Nếu không thể ghi file (permission denied), chỉ log ra console
         logger.warning(f"⚠️  Cannot write to log file: {e}. Logging to console only.")

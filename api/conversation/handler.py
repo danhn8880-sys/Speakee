@@ -17,10 +17,9 @@ import soundfile as sf
 
 from module.database.postgre.tables import Scenario
 from module.domain.agent.multi_agent import MultiAgentOrchestrator, RolePlayAgent
-from module.domain.tts.inference import get_speech_from_text
 from module.utils.log import setup_logger
 from module.worker.tasks import process_conversation_message
-
+from module.domain.triton_client import triton_client
 from .config import ConversationConfig
 
 logger = setup_logger(__name__)
@@ -155,13 +154,24 @@ class ConversationHandler:
             # 1. STT - Gửi WebM/Opus trực tiếp đến STT API
             logger.info("Running STT with WebM/Opus audio...")
             await self._send_text_chunk({"type": "status", "content": "Listening..."})
+            # audio_data, sample_rate = sf.read(io.BytesIO(audio_bytes))
+            # audio_int16 = (audio_data * 32767).astype(np.int16)
 
-            transcript = await self._run_stt_webm(audio_bytes)
+            # Create WAV file in memory
+            # wav_buffer = io.BytesIO()
+            # sf.write(wav_buffer, audio_int16, 16000, format="WAV")
+            # wav_bytes = wav_buffer.getvalue()
 
-            if not transcript or transcript.strip() == "":
+            transcript = await triton_client.get_text_from_audio(audio_bytes)
+            logger.debug(f"Transcript={transcript}")
+            if not transcript:
                 logger.info("Empty transcript, skipping")
                 await self._send_text_chunk(
-                    {"type": "status", "content": "No speech detected"}
+                    {
+                        "type": "user_transcript",
+                        "content": "No speech detected",
+                        "timestamp": timestamp,
+                    }
                 )
                 return
 
@@ -245,7 +255,7 @@ class ConversationHandler:
                         f"TTS Worker processing sentence {idx}: {sentence[:30]}..."
                     )
                     try:
-                        audio_bytes = await get_speech_from_text(sentence)
+                        audio_bytes = await triton_client.get_speech_from_text(sentence)
                         audio_base64 = base64.b64encode(audio_bytes).decode("utf-8")
                         results[idx] = (sentence, audio_bytes, audio_base64)
                     except Exception as e:
@@ -382,216 +392,6 @@ class ConversationHandler:
             "texts": collected_sentences,
             "audio_bytes": collected_audio,
         }
-
-    async def _run_stt_webm(self, audio_bytes: bytes) -> str:
-        """
-        Run STT trên WebM/Opus audio bytes sử dụng STT API
-
-        Args:
-            audio_bytes: WebM/Opus audio bytes
-
-        Returns:
-            Transcript text
-        """
-        try:
-            # Call STT API với WebM/Opus format
-            async with httpx.AsyncClient(timeout=30.0) as client:
-                files = {"audio": ("audio.webm", audio_bytes, "audio/webm")}
-                data = {"language": "en"}
-
-                response = await client.post(
-                    f"{self.stt_api_url}/transcribe", files=files, data=data
-                )
-                response.raise_for_status()
-
-                result = response.json()
-
-                # Extract text from response
-                text = result.get("text", "")
-                if isinstance(text, dict):
-                    text = text.get("text", "")
-
-                return text.strip()
-
-        except Exception as e:
-            logger.error(f"STT API error: {e}", exc_info=True)
-            return ""
-
-    async def _run_stt(self, audio_data: np.ndarray) -> str:
-        """
-        Run STT trên audio data sử dụng STT API
-
-        Args:
-            audio_data: Audio numpy array (float32, 16kHz)
-
-        Returns:
-            Transcript text
-        """
-        try:
-            # Convert numpy array to WAV bytes
-            # audio_data is float32, need to convert to int16 for WAV
-            audio_int16 = (audio_data * 32767).astype(np.int16)
-
-            # Create WAV file in memory
-            wav_buffer = io.BytesIO()
-            sf.write(wav_buffer, audio_int16, 16000, format="WAV")
-            wav_bytes = wav_buffer.getvalue()
-
-            # Call STT API
-            async with httpx.AsyncClient(timeout=30.0) as client:
-                files = {"audio": ("audio.wav", wav_bytes, "audio/wav")}
-                data = {"language": "en"}
-
-                response = await client.post(
-                    f"{self.stt_api_url}/transcribe", files=files, data=data
-                )
-                response.raise_for_status()
-
-                result = response.json()
-
-                # Extract text from response
-                text = result.get("text", "")
-                if isinstance(text, dict):
-                    text = text.get("text", "")
-
-                return text.strip()
-
-        except Exception as e:
-            logger.error(f"STT API error: {e}", exc_info=True)
-            return ""
-
-    async def run_tts_and_stream(self, text: str) -> tuple[list[str], list[bytes]]:
-        """
-        Override để gửi audio qua WebSocket - STREAMING TỪNG CÂU
-        Returns (sentences, audio_bytes_list) for storage.
-
-        Flow mới (BE gửi text + audio cùng lúc):
-        1. Split text thành sentences
-        2. Với mỗi sentence:
-            a. Gọi TTS cho sentence đó
-            b. Gửi sentence_chunk với text + audio_base64 → FE
-        3. FE nhận và bỏ vào queue để phát lần lượt
-        """
-
-        def split_into_sentences(text: str) -> list:
-            """Split text thành các câu riêng biệt"""
-            try:
-                # Use a capture group to keep the delimiters (punctuation)
-                # Split by . ! ? followed by optional space
-                # But re.split with capture group returns [part, delimiter, part, delimiter...]
-                parts = re.split(r"([.!?]+)", text)
-
-                sentences = []
-                current_sentence = ""
-
-                for part in parts:
-                    if not part:
-                        continue
-
-                    # If part is punctuation, append to current sentence and finish it
-                    if re.match(r"^[.!?]+$", part):
-                        current_sentence += part
-                        sentences.append(current_sentence.strip())
-                        current_sentence = ""
-                    else:
-                        # If we have a pending sentence (missing punctuation?), append it first?
-                        # Actually, normally part is text.
-                        # If current_sentence is not empty (e.g. from previous text part that didn't have punctuation?)
-                        # Text: "Hello world" -> part="Hello world". cur="Hello world".
-                        # Punct: "." -> cur="Hello world.". append.
-                        # Next: " How are you" -> part=" How are you". cur=" How are you".
-                        if current_sentence:
-                            sentences.append(current_sentence.strip())
-
-                        current_sentence = part
-
-                # Append any remaining text
-                if current_sentence:
-                    sentences.append(current_sentence.strip())
-
-                # Filter empty
-                return [s for s in sentences if s]
-            except Exception as e:
-                logger.error(f"Error splitting sentences: {e}")
-                return [text]
-
-        collected_sentences: list[str] = []
-        collected_audio: list[bytes] = []
-
-        try:
-            logger.info(f"Generating TTS for: {text[:50]}...")
-
-            # Split text thành sentences
-            sentences = split_into_sentences(text)
-            logger.info(f"Split result: {sentences}")
-            logger.info(f"Split into {len(sentences)} sentences")
-
-            if not sentences:
-                sentences = [text]
-
-            # Gửi signal bắt đầu streaming
-            await self.websocket_handler.websocket.send_json(
-                {
-                    "type": "ai_streaming_start",
-                    "total_sentences": len(sentences),
-                    "timestamp": datetime.now().isoformat(),
-                }
-            )
-
-            all_audio_bytes = b""
-
-            for i, sentence in enumerate(sentences):
-                if not sentence:
-                    continue
-
-                logger.info(
-                    f"Processing sentence {i+1}/{len(sentences)}: {sentence[:30]}..."
-                )
-
-                # 1. Generate TTS cho sentence
-                audio_bytes = await get_speech_from_text(sentence)
-                logger.info(f"TTS for sentence {i+1} returned {len(audio_bytes)} bytes")
-                all_audio_bytes += audio_bytes
-
-                # Collect for return
-                collected_sentences.append(sentence)
-                collected_audio.append(audio_bytes)
-
-                # 2. Encode audio to base64
-                audio_base64 = base64.b64encode(audio_bytes).decode("utf-8")
-
-                # 3. Gửi sentence_chunk với cả text và audio_base64
-                await self.websocket_handler.websocket.send_json(
-                    {
-                        "type": "sentence_chunk",
-                        "text": sentence,
-                        "audio_base64": audio_base64,
-                        "sentence_index": i,
-                        "total_sentences": len(sentences),
-                        "is_last": (i == len(sentences) - 1),
-                        "timestamp": datetime.now().isoformat(),
-                    }
-                )
-                logger.info(f"Sent sentence_chunk {i+1}/{len(sentences)} via WebSocket")
-
-            # Gửi signal kết thúc streaming
-            await self.websocket_handler.websocket.send_json(
-                {
-                    "type": "ai_streaming_end",
-                    "total_audio_bytes": len(all_audio_bytes),
-                    "timestamp": datetime.now().isoformat(),
-                }
-            )
-
-            logger.info(
-                f"Streaming completed: {len(sentences)} sentences, {len(all_audio_bytes)} total bytes"
-            )
-
-            return collected_sentences, collected_audio
-
-        except Exception as e:
-            logger.exception(f"TTS streaming error: {e}", exc_info=True)
-            raise
 
     async def _send_text_chunk(self, data: Dict[str, Any]):
         """Override để gửi text qua WebSocket"""

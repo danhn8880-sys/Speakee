@@ -23,7 +23,7 @@ class GrammarChecker:
     
     async def check_grammar(
         self,
-        user_conversations: str,
+        user_conversations,
     ) -> GrammarCheckResult:
         """
         Nhận một danh sách các câu nói của người dùng và kiểm tra ngữ pháp.

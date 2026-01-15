@@ -1,53 +1,95 @@
-# Stage 1: Build
-FROM python:3.12-slim AS builder
+# ============================================
+# Pure Triton Server - Optimized Multi-Stage Build
+# All AI logic in Triton Python backend models
+# ============================================
+
+# Stage 1: Build Dependencies with Layer Caching
+FROM nvcr.io/nvidia/tritonserver:24.12-py3 AS builder
 
 WORKDIR /app
 
-# Install build dependencies
-ENV UV_HTTP_TIMEOUT=300
+# Install build dependencies (cached layer)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     g++ \
     make \
     && rm -rf /var/lib/apt/lists/*
 
-# Install uv for fast dependency management
+# Install uv (cached layer)
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
-# Install dependencies into a virtual environment
-COPY pyproject.toml ./
-RUN uv venv /app/.venv && \
-    uv pip install --no-cache .
+# Create venv early (cached layer)
+RUN uv venv /app/.venv
 
-# Stage 2: Runtime
-FROM python:3.12-slim
+# Install PyTorch FIRST (largest, changes least often - cached layer)
+RUN . /app/.venv/bin/activate && \
+    uv pip install --no-cache \
+        torch~=2.6.0 \
+        torchaudio~=2.6.0 \
+        --index-url https://download.pytorch.org/whl/cu124
+
+# Copy chatterbox source (changes more often)
+COPY tts/chatterbox /tmp/chatterbox
+
+# Install remaining dependencies
+RUN . /app/.venv/bin/activate && \
+    uv pip install --no-cache \
+        /tmp/chatterbox \
+        transformers~=4.46.3 \
+        librosa~=0.10.1 \
+        soundfile~=0.12.1 \
+        g2p-en~=2.1.0 \
+        phonemizer~=3.2.1
+
+# ============================================
+# Stage 2: Slim Runtime
+# ============================================
+FROM nvcr.io/nvidia/tritonserver:24.12-py3
 
 # Set environment variables
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PATH="/app/.venv/bin:$PATH"
+    PATH="/app/.venv/bin:$PATH" \
+    PYTHONPATH="/models" \
+    TRANSFORMERS_CACHE="/app/.cache/huggingface" \
+    HF_HOME="/app/.cache/huggingface" \
+    OMP_NUM_THREADS=4 \
+    MKL_NUM_THREADS=4
 
-WORKDIR /app
+WORKDIR /models
 
-# Install runtime dependencies
+# Install ONLY runtime dependencies (minimal)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libsndfile1 \
     ffmpeg \
     espeak-ng \
-    && rm -rf /var/lib/apt/lists/*
+    curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && apt-get clean
 
 # Copy virtualenv from builder
-COPY --from=builder --chown=appuser:appuser /app/.venv /app/.venv
+COPY --from=builder /app/.venv /app/.venv
 
-# Add non-root user for security
-RUN useradd -m appuser && chown -R appuser:appuser /app
-USER appuser
+# Model repository will be mounted via volume (see docker-compose.yml)
 
-# Copy application code into an 'ai' directory
-COPY --chown=appuser:appuser . ./ai
+# Expose Triton ports
+EXPOSE 8001 8002
 
-# Expose port
-EXPOSE 8000
+# Healthcheck for Triton readiness
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=120s \
+    CMD curl -f http://localhost:8002/v2/health/ready || exit 1
 
-# Run the unified service
-CMD ["uvicorn", "ai.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Start Triton server with optimizations
+CMD ["tritonserver", \
+     "--model-repository=/models", \
+     "--log-verbose=1", \
+     "--log-info=true", \
+     "--allow-metrics=true", \
+     "--allow-gpu-metrics=true", \
+     "--allow-cpu-metrics=true", \
+     "--metrics-port=8002", \
+     "--strict-model-config=false", \
+     "--backend-config=python,shm-default-byte-size=16777216", \
+     "--backend-config=python,default-max-batch-size=16"]
+
+

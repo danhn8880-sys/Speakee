@@ -72,6 +72,16 @@ class RedisClient:
                 f"⚠️ Redis initialization failed: {e}. Continuing without Redis cache."
             )
 
+    async def ping(self) -> bool:
+        """Test Redis connection."""
+        try:
+            if self.redis:
+                return await self.redis.ping()
+            return False
+        except RedisError as e:
+            logger.warning(f"Error pinging Redis: {e}")
+            return False
+
     async def close(self) -> None:
         """Đóng Redis connection. Gọi khi app shutdown."""
         try:

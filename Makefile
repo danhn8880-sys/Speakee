@@ -69,7 +69,7 @@ worker:
 
 api:
 	@echo "Starting API locally..."
-	uv run uvicorn api.main:app --host 0.0.0.0 --port 3002 --reload --reload-dir api --reload-dir settings.py
+	uv run -m api.main
 
 frontend:
 	@echo "Starting frontend locally..."
@@ -323,12 +323,12 @@ docker-prune:
 		echo "Cancelled."; \
 	fi
 
-# === AI Orchestration Services ===
+# === AI Services ===
 ai-logs:
-	docker compose logs -f ai-service triton-server
+	docker compose logs -f triton-server
 
 ai-restart:
-	docker compose restart ai-service triton-server
+	docker compose restart triton-server
 
 # Default target
 .DEFAULT_GOAL := help
