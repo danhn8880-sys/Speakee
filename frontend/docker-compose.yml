@@ -1,0 +1,14 @@
+name: english-ai-web
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: english-ai-pwa:latest
+    container_name: english-ai-web
+    ports:
+      - "3030:80"
+    env_file:
+      - .env
+    restart: unless-stopped
+

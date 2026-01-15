@@ -1,0 +1,44 @@
+[project]
+name = "chatterbox-tts"
+version = "0.1.4"
+description = "Chatterbox: Open Source TTS and Voice Conversion by Resemble AI"
+requires-python = ">=3.10,<3.13"
+authors = [
+    {name = "resemble-ai", email = "engineering@resemble.ai"}
+]
+dependencies = [
+    "numpy>=1.26.0",
+    "librosa==0.11.0",
+    "s3tokenizer>=0.2.0",
+    "torch==2.6.0",
+    "torchaudio==2.6.0",
+    "transformers==4.46.3",
+    "diffusers==0.29.0",
+    "resemble-perth==1.0.1",
+    "conformer==0.3.2",
+    "safetensors==0.5.3",
+    "spacy>=3.6.0",
+    "spacy-pkuseg",
+    "pykakasi==2.3.0",
+    "ml-dtypes>=0.3.0",
+    "onnx>=1.16.0",
+    "fastapi>=0.122.0",
+    "loguru>=0.7.3",
+    "uvicorn>=0.38.0",
+    "python-multipart>=0.0.20",
+    "g2p-en>=2.1.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/resemble-ai/chatterbox"
+Repository = "https://github.com/resemble-ai/chatterbox"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/chatterbox"]
+
+[tool.hatch.build.targets.editable]
+packages = ["src/chatterbox"]

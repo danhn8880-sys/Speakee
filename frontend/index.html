@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    
+    <!-- Primary Meta Tags -->
+    <title>English AI - Học Tiếng Anh Thông Minh</title>
+    <meta name="title" content="English AI - Học Tiếng Anh Thông Minh" />
+    <meta name="description" content="Ứng dụng học tiếng Anh thông minh với AI, giúp bạn nâng cao kỹ năng tiếng Anh hiệu quả" />
+    
+    <!-- Theme Color -->
+    <meta name="theme-color" content="#4F46E5" />
+    <meta name="msapplication-TileColor" content="#4F46E5" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    
+    <!-- Apple Touch Icons -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
+    <link rel="apple-touch-icon" sizes="167x167" href="/apple-touch-icon.png?v=2" />
+    <link rel="apple-touch-icon" sizes="152x152" href="/apple-touch-icon.png?v=2" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="English AI" />
+    
+    <!-- Disable browser UI features to look more like native app -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="application-name" content="English AI" />
+    
+    <!-- Prevent automatic phone number detection -->
+    <meta name="format-detection" content="telephone=no" />
+    
+    <!-- Microsoft -->
+    <meta name="msapplication-tap-highlight" content="no" />
+    <meta name="msapplication-navbutton-color" content="#4F46E5" />
+    <style>
+      html, body, #root { height: 100%; }
+      body { background: #f3f4f6; margin: 0; }
+      #app-preloader {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f3f4f6;
+        z-index: 9999;
+      }
+      .preloader-spinner {
+        width: 40px;
+        height: 40px;
+        border: 4px solid #e5e7eb;
+        border-top-color: #f97316;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+      }
+      .preloader-hidden {
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity .2s ease;
+      }
+      @keyframes spin { to { transform: rotate(360deg) } }
+    </style>
+  </head>
+  <body>
+    <div id="app-preloader">
+      <div class="preloader-spinner"></div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

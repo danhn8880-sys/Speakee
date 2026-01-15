@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Custom Scenario Page Preview</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Custom gradient focus styles */
+    .focus-gradient:focus {
+      outline: none;
+      border-color: transparent;
+      box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.5);
+    }
+    .error-input:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.5);
+    }
+  </style>
+</head>
+<body>
+  <div class="min-h-screen bg-gray-50">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-gray-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <h1 class="text-xl font-semibold text-gray-900">Custom Scenario App</h1>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div class="max-w-3xl mx-auto">
+        <h1 class="text-2xl font-semibold text-gray-900 mb-6">
+          Create Custom Scenario
+        </h1>
+
+        <form onsubmit="handleSubmit(event)">
+          <!-- Card Container -->
+          <div class="bg-white rounded-xl shadow-md border border-gray-100 p-6">
+            <!-- Title Scenario -->
+            <div class="mb-6">
+              <label for="titleScenario" class="block text-sm font-medium text-gray-700 mb-2">
+                Title Scenario <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="titleScenario"
+                placeholder="Enter your scenario title..."
+                onblur="validateField('titleScenario')"
+                oninput="handleInput('titleScenario')"
+                class="focus-gradient w-full px-4 py-2.5 border border-gray-300 rounded-lg transition-all"
+              />
+              <p id="titleScenario-error" class="mt-1 text-xs text-red-500 hidden"></p>
+              <p id="titleScenario-help" class="mt-1 text-xs text-gray-500">
+                Provide a clear and descriptive title for your scenario (5-100 ký tự)
+              </p>
+            </div>
+
+            <!-- AI Role -->
+            <div class="mb-6">
+              <label for="aiRole" class="block text-sm font-medium text-gray-700 mb-2">
+                AI Role <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="aiRole"
+                placeholder="e.g., Professional Career Counselor"
+                onblur="validateField('aiRole')"
+                oninput="handleInput('aiRole')"
+                class="focus-gradient w-full px-4 py-2.5 border border-gray-300 rounded-lg transition-all"
+              />
+              <p id="aiRole-error" class="mt-1 text-xs text-red-500 hidden"></p>
+              <p id="aiRole-help" class="mt-1 text-xs text-gray-500">3-50 ký tự</p>
+            </div>
+
+            <!-- User Role -->
+            <div class="mb-6">
+              <label for="userRole" class="block text-sm font-medium text-gray-700 mb-2">
+                User Role <span class="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                id="userRole"
+                placeholder="e.g., Recent College Graduate"
+                onblur="validateField('userRole')"
+                oninput="handleInput('userRole')"
+                class="focus-gradient w-full px-4 py-2.5 border border-gray-300 rounded-lg transition-all"
+              />
+              <p id="userRole-error" class="mt-1 text-xs text-red-500 hidden"></p>
+              <p id="userRole-help" class="mt-1 text-xs text-gray-500">3-50 ký tự</p>
+            </div>
+
+            <!-- Extra Information -->
+            <div class="mb-6">
+              <label for="extraInformation" class="block text-sm font-medium text-gray-700 mb-2">
+                Extra Information
+              </label>
+              <textarea
+                id="extraInformation"
+                placeholder="Add any additional context or details..."
+                rows="5"
+                maxlength="500"
+                onblur="validateField('extraInformation')"
+                oninput="updateCharCount()"
+                class="focus-gradient w-full px-4 py-2.5 border border-gray-300 rounded-lg transition-all resize-none"
+              ></textarea>
+              <p id="extraInformation-error" class="mt-1 text-xs text-red-500 hidden"></p>
+              <div class="mt-1 flex justify-between items-center">
+                <p class="text-xs text-gray-500">Tối đa 500 ký tự</p>
+                <p class="text-xs text-gray-500">
+                  <span id="charCount">0</span>/500
+                </p>
+              </div>
+            </div>
+
+            <!-- Checklist Expectation -->
+            <div class="mb-6">
+              <div class="flex items-center justify-between mb-3">
+                <label class="block text-sm font-medium text-gray-700">
+                  Checklist Expectation
+                </label>
+                <span class="text-xs text-gray-500" id="checklistCounter">
+                  2/4 items
+                </span>
+              </div>
+
+              <div class="space-y-3" id="checklistContainer">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm text-gray-500 w-6">1.</span>
+                  <input
+                    type="text"
+                    placeholder="Expectation 1"
+                    class="focus-gradient flex-1 px-4 py-2.5 border border-gray-300 rounded-lg transition-all"
+                  />
+                  <button
+                    type="button"
+                    onclick="removeItem(this)"
+                    class="p-2 text-gray-400 hover:text-red-500 transition-colors"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                  </button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="text-sm text-gray-500 w-6">2.</span>
+                  <input
+                    type="text"
+                    placeholder="Expectation 2"
+                    class="focus-gradient flex-1 px-4 py-2.5 border border-gray-300 rounded-lg transition-all"
+                  />
+                  <button
+                    type="button"
+                    onclick="removeItem(this)"
+                    class="p-2 text-gray-400 hover:text-red-500 transition-colors"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                id="addMoreBtn"
+                onclick="addChecklistItem()"
+                class="mt-3 flex items-center gap-2 px-4 py-2 text-sm text-gray-600 hover:text-gray-900 border border-gray-300 rounded-lg hover:border-gray-400 transition-colors"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                Add more
+              </button>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex justify-between items-center pt-4 border-t border-gray-100">
+              <button
+                type="button"
+                onclick="handleReset()"
+                class="flex items-center gap-2 px-6 py-2.5 text-gray-700 bg-gray-100 hover:bg-gray-200 font-medium rounded-xl transition-colors"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                Reset
+              </button>
+              
+              <button
+                type="submit"
+                class="px-8 py-3 bg-gradient-to-r from-pink-500 to-orange-500 text-white font-medium rounded-2xl shadow-md hover:shadow-lg hover:from-pink-600 hover:to-orange-600 transition-all transform hover:-translate-y-0.5"
+              >
+                Create Scenario
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let checklistCount = 2;
+    const touched = new Set();
+    
+    function validateField(fieldName) {
+      touched.add(fieldName);
+      const input = document.getElementById(fieldName);
+      const errorElem = document.getElementById(`${fieldName}-error`);
+      const helpElem = document.getElementById(`${fieldName}-help`);
+      const value = input.value.trim();
+      let errorMessage = '';
+      
+      switch(fieldName) {
+        case 'titleScenario':
+          if (value.length === 0) {
+            errorMessage = 'Title là bắt buộc';
+          } else if (value.length < 5) {
+            errorMessage = 'Title phải có ít nhất 5 ký tự';
+          } else if (value.length > 100) {
+            errorMessage = 'Title không được vượt quá 100 ký tự';
+          }
+          break;
+          
+        case 'aiRole':
+          if (value.length === 0) {
+            errorMessage = 'AI Role là bắt buộc';
+          } else if (value.length < 3) {
+            errorMessage = 'AI Role phải có ít nhất 3 ký tự';
+          } else if (value.length > 50) {
+            errorMessage = 'AI Role không được vượt quá 50 ký tự';
+          }
+          break;
+          
+        case 'userRole':
+          if (value.length === 0) {
+            errorMessage = 'User Role là bắt buộc';
+          } else if (value.length < 3) {
+            errorMessage = 'User Role phải có ít nhất 3 ký tự';
+          } else if (value.length > 50) {
+            errorMessage = 'User Role không được vượt quá 50 ký tự';
+          }
+          break;
+          
+        case 'extraInformation':
+          if (value.length > 500) {
+            errorMessage = 'Extra Information không được vượt quá 500 ký tự';
+          }
+          break;
+      }
+      
+      if (errorMessage) {
+        errorElem.textContent = errorMessage;
+        errorElem.classList.remove('hidden');
+        if (helpElem) helpElem.classList.add('hidden');
+        input.classList.remove('border-gray-300', 'focus-gradient');
+        input.classList.add('border-red-500', 'error-input');
+        return false;
+      } else {
+        errorElem.classList.add('hidden');
+        if (helpElem) helpElem.classList.remove('hidden');
+        input.classList.remove('border-red-500', 'error-input');
+        input.classList.add('border-gray-300', 'focus-gradient');
+        return true;
+      }
+    }
+    
+    function handleInput(fieldName) {
+      if (touched.has(fieldName)) {
+        validateField(fieldName);
+      }
+    }
+    
+    function updateCharCount() {
+      const textarea = document.getElementById('extraInformation');
+      const charCount = document.getElementById('charCount');
+      charCount.textContent = textarea.value.length;
+      
+      if (touched.has('extraInformation')) {
+        validateField('extraInformation');
+      }
+    }
+    
+    function updateCounter() {
+      document.getElementById('checklistCounter').textContent = `${checklistCount}/4 items`;
+      document.getElementById('addMoreBtn').style.display = checklistCount >= 4 ? 'none' : 'flex';
+    }
+    
+    function addChecklistItem() {
+      if (checklistCount >= 4) return;
+      
+      checklistCount++;
+      const container = document.getElementById('checklistContainer');
+      const newItem = document.createElement('div');
+      newItem.className = 'flex items-center gap-2';
+      newItem.innerHTML = `
+        <span class="text-sm text-gray-500 w-6">${checklistCount}.</span>
+        <input
+          type="text"
+          placeholder="Expectation ${checklistCount}"
+          class="focus-gradient flex-1 px-4 py-2.5 border border-gray-300 rounded-lg transition-all"
+        />
+        <button
+          type="button"
+          onclick="removeItem(this)"
+          class="p-2 text-gray-400 hover:text-red-500 transition-colors"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      `;
+      container.appendChild(newItem);
+      updateCounter();
+    }
+    
+    function removeItem(button) {
+      if (checklistCount <= 1) return;
+      
+      button.parentElement.remove();
+      checklistCount--;
+      
+      // Renumber items
+      const items = document.querySelectorAll('#checklistContainer > div');
+      items.forEach((item, index) => {
+        item.querySelector('span').textContent = `${index + 1}.`;
+        item.querySelector('input').placeholder = `Expectation ${index + 1}`;
+      });
+      
+      updateCounter();
+    }
+    
+    function handleReset() {
+      // Reset form
+      document.getElementById('titleScenario').value = '';
+      document.getElementById('aiRole').value = '';
+      document.getElementById('userRole').value = '';
+      document.getElementById('extraInformation').value = '';
+      
+      // Reset checklist
+      const container = document.getElementById('checklistContainer');
+      container.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="text-sm text-gray-500 w-6">1.</span>
+          <input
+            type="text"
+            placeholder="Expectation 1"
+            class="focus-gradient flex-1 px-4 py-2.5 border border-gray-300 rounded-lg transition-all"
+          />
+          <button
+            type="button"
+            onclick="removeItem(this)"
+            class="p-2 text-gray-400 hover:text-red-500 transition-colors"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-sm text-gray-500 w-6">2.</span>
+          <input
+            type="text"
+            placeholder="Expectation 2"
+            class="focus-gradient flex-1 px-4 py-2.5 border border-gray-300 rounded-lg transition-all"
+          />
+          <button
+            type="button"
+            onclick="removeItem(this)"
+            class="p-2 text-gray-400 hover:text-red-500 transition-colors"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      `;
+      checklistCount = 2;
+      
+      // Reset errors and touched
+      touched.clear();
+      ['titleScenario', 'aiRole', 'userRole', 'extraInformation'].forEach(field => {
+        const errorElem = document.getElementById(`${field}-error`);
+        const helpElem = document.getElementById(`${field}-help`);
+        const input = document.getElementById(field);
+        
+        errorElem.classList.add('hidden');
+        if (helpElem) helpElem.classList.remove('hidden');
+        input.classList.remove('border-red-500', 'error-input');
+        input.classList.add('border-gray-300', 'focus-gradient');
+      });
+      
+      // Reset char count
+      document.getElementById('charCount').textContent = '0';
+      updateCounter();
+    }
+    
+    function handleSubmit(event) {
+      event.preventDefault();
+      
+      // Mark all fields as touched
+      ['titleScenario', 'aiRole', 'userRole', 'extraInformation'].forEach(field => {
+        touched.add(field);
+        validateField(field);
+      });
+      
+      // Check if all required fields are valid
+      const isValid = validateField('titleScenario') && 
+                     validateField('aiRole') && 
+                     validateField('userRole') &&
+                     validateField('extraInformation');
+      
+      if (isValid) {
+        const formData = {
+          titleScenario: document.getElementById('titleScenario').value,
+          aiRole: document.getElementById('aiRole').value,
+          userRole: document.getElementById('userRole').value,
+          extraInformation: document.getElementById('extraInformation').value,
+          checklist: Array.from(document.querySelectorAll('#checklistContainer input')).map(input => input.value)
+        };
+        
+        console.log('Form Data:', formData);
+        alert('Scenario đã được tạo thành công! Kiểm tra console để xem dữ liệu.');
+      } else {
+        alert('Vui lòng kiểm tra và sửa các lỗi trong form.');
+      }
+    }
+    
+    updateCounter();
+  </script>
+</body>
+</html>
