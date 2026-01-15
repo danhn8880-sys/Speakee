@@ -73,11 +73,11 @@ COPY --from=builder /app/.venv /app/.venv
 # Model repository will be mounted via volume (see docker-compose.yml)
 
 # Expose Triton ports
-EXPOSE 8001 8002
+EXPOSE 8000 8001 8002
 
 # Healthcheck for Triton readiness
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=120s \
-    CMD curl -f http://localhost:8002/v2/health/ready || exit 1
+    CMD curl -f http://localhost:8000/v2/health/ready || exit 1
 
 # Start Triton server with optimizations
 CMD ["tritonserver", \

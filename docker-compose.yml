@@ -20,7 +20,8 @@ services:
       - ENVIRONMENT=production
       # Direct Triton access
       - TRITON_SERVER_URL=triton-server:8001
-      - TRITON_HTTP_URL=triton-server:8002
+      - TRITON_GRPC_URL=triton-server:8001
+      - TRITON_HTTP_URL=triton-server:8000
     volumes:
       - ./logs:/app/logs
     networks:
@@ -50,7 +51,8 @@ services:
       - NUMBA_DISABLE_JIT=0
       # Direct Triton access
       - TRITON_SERVER_URL=triton-server:8001
-      - TRITON_HTTP_URL=triton-server:8002
+      - TRITON_GRPC_URL=triton-server:8001
+      - TRITON_HTTP_URL=triton-server:8000
     volumes:
       - ./logs:/app/logs
     networks:
@@ -110,8 +112,9 @@ services:
     image: speakee-triton:latest
     container_name: triton-server
     ports:
+      - "8000:8000"  # HTTP API
       - "8001:8001"  # gRPC
-      - "8002:8002"  # HTTP + Metrics
+      - "8002:8002"  # Metrics
     volumes:
       - ./ai/model_repository:/models
       - ~/.cache/huggingface:/app/.cache/huggingface

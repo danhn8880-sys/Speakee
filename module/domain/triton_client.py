@@ -64,12 +64,26 @@ class TritonClient:
         Args:
             url: Triton server URL (default: from env or localhost:8001)
         """
-        if settings.ENVIRONMENT == "development":
+        self.is_http = settings.ENVIRONMENT == "development"
+        
+        if self.is_http:
             self.url = url or settings.TRITON_HTTP_URL
             self.client = httpclient.InferenceServerClient(url=self.url)
+            self._client_module = httpclient
+            logger.info(f"TritonClient initialized with HTTP client: {self.url}")
         else:
             self.url = url or settings.TRITON_GRPC_URL
             self.client = grpcclient.InferenceServerClient(url=self.url)
+            self._client_module = grpcclient
+            logger.info(f"TritonClient initialized with gRPC client: {self.url}")
+    
+    def _create_infer_input(self, name: str, shape: tuple, datatype: str):
+        """Create InferInput using the correct client module"""
+        return self._client_module.InferInput(name, shape, datatype)
+    
+    def _create_infer_output(self, name: str):
+        """Create InferRequestedOutput using the correct client module"""
+        return self._client_module.InferRequestedOutput(name)
 
     # ============= STT Service =============
 
@@ -181,12 +195,10 @@ class TritonClient:
 
             logger.debug(f"Mel features: shape={input_features.shape}")
 
-            # Prepare gRPC inputs
-            inputs = [
-                grpcclient.InferInput("input_features", input_features.shape, "FP32")
-            ]
+            # Prepare inputs using correct client module
+            inputs = [self._create_infer_input("input_features", input_features.shape, "FP32")]
             inputs[0].set_data_from_numpy(input_features)
-            outputs = [grpcclient.InferRequestedOutput("TEXT")]
+            outputs = [self._create_infer_output("TEXT")]
 
             # Run inference in thread pool to avoid blocking
             loop = asyncio.get_event_loop()
@@ -229,16 +241,23 @@ class TritonClient:
 
             # Prepare TEXT input (with batch dimension)
             text_input = np.array([[text.encode("utf-8")]], dtype=np.object_)
-            text_tensor = grpcclient.InferInput("TEXT", text_input.shape, "BYTES")
-            text_tensor.set_data_from_numpy(text_input)
+            text_tensor = self._create_infer_input("TEXT", text_input.shape, "BYTES")
+            # HTTP client needs binary_data=True for BYTES type to avoid JSON serialization error
+            if self.is_http:
+                text_tensor.set_data_from_numpy(text_input, binary_data=True)
+            else:
+                text_tensor.set_data_from_numpy(text_input)
 
             # Prepare MODE input (with batch dimension)
             mode_input = np.array([[mode.encode("utf-8")]], dtype=np.object_)
-            mode_tensor = grpcclient.InferInput("MODE", mode_input.shape, "BYTES")
-            mode_tensor.set_data_from_numpy(mode_input)
+            mode_tensor = self._create_infer_input("MODE", mode_input.shape, "BYTES")
+            if self.is_http:
+                mode_tensor.set_data_from_numpy(mode_input, binary_data=True)
+            else:
+                mode_tensor.set_data_from_numpy(mode_input)
 
             # Request AUDIO output
-            outputs = [grpcclient.InferRequestedOutput("AUDIO")]
+            outputs = [self._create_infer_output("AUDIO")]
 
             # Run inference in thread pool
             loop = asyncio.get_event_loop()
@@ -344,10 +363,10 @@ class TritonClient:
             # Add batch dimension
             input_values = audio_data.reshape(1, -1).astype(np.float32)
 
-            # Triton gRPC inference
-            inputs = [grpcclient.InferInput("input_values", input_values.shape, "FP32")]
+            # Triton inference using correct client module
+            inputs = [self._create_infer_input("input_values", input_values.shape, "FP32")]
             inputs[0].set_data_from_numpy(input_values)
-            outputs = [grpcclient.InferRequestedOutput("phonemes")]
+            outputs = [self._create_infer_output("phonemes")]
 
             # Run in thread pool
             loop = asyncio.get_event_loop()
