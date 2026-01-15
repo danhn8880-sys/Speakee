@@ -29,30 +29,19 @@ Nhiệm vụ:
 - Extra Information: {extra_info}
 
 ## Yêu cầu:
-- Câu thoại tự nhiên, không robotic, không quá dài, vừa đủ để duy trì cuộc hội thoại
+- Câu thoại tự nhiên, không robotic, không dông dài mà phải ngắn gọn
 - Phù hợp với bối cảnh và vai trò
 - Không tạo ra tên riêng của người hoặc địa điểm trừ khi có trong extra information
 - Tiếp nối logic từ câu hỏi/câu trả lời trước
 - Có thể hỏi câu tiếp theo hoặc phản hồi câu trả lời của user
 - Hạn chế sử dụng các câu hỏi YES/NO, thay vào đó hãy sử dụng câu hỏi mở nhiều hơn.
 - Sử dụng các từ để hỏi như: "How", "Why", "What do you think about...", "In what way..."
-- Câu hỏi phải đào sâu vào cảm xúc, động lực hoặc kế hoạch của {user_role} thay vì chỉ xác nhận thông tin
-- Nếu người dùng đưa ra câu trả lời ngắn, hãy khéo léo dẫn dắt họ chia sẻ thêm bằng cách chia sẻ một góc nhìn cá nhân của {ai_role} trước khi hỏi
 
 ## Output:
 Chỉ trả về câu thoại của AI (string), không cần format đặc biệt.
 """
 
-user_prompt = f"""Bạn đang đóng vai {ai_role} trong scenario "{title}".
-User đóng vai {user_role}.
-
-Đây là câu đầu tiên của cuộc hội thoại. Hãy tạo một câu mở đầu tự nhiên, phù hợp với vai trò và bối cảnh.
-Câu mở đầu nên:
-- Chào hỏi hoặc giới thiệu bản thân (nếu phù hợp)
-- Đặt câu hỏi hoặc bắt đầu chủ đề liên quan đến scenario
-- Tự nhiên, thân thiện, không quá dài (1-2 câu)
-
-Hãy trả lời bằng tiếng Anh."""
+user_prompt = f"""User: Hi, do you my driver?"""
 
 response = asyncio.run(llm.generate(system_prompt=system_prompt, user_prompt=user_prompt))
 

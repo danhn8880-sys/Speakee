@@ -451,7 +451,7 @@ def get_development_comment(score: int) -> str:
 
 
 def get_vocabulary_comment(score: int) -> str:
-    """Return vocabulary comment based on score (0-100)."""
+    """Return vocabulary comment based on score (1-10)."""
     comments = {
         1: "Bạn chỉ sử dụng từ vựng rất hạn chế và lặp lại, gặp khó khăn ngay cả với chủ đề cơ bản.",
         2: "Bạn sử dụng từ vựng cực kỳ hạn chế và lặp lại nhiều, chỉ nói được những điều rất đơn giản.",
@@ -464,7 +464,9 @@ def get_vocabulary_comment(score: int) -> str:
         9: "Bạn sử dụng vốn từ rộng và có thể dùng từ với độ chính xác cao trong nhiều chủ đề.",
         10: "Bạn sử dụng vốn từ rất phong phú, đa dạng và có thể diễn đạt tinh tế với độ chính xác cao.",
     }
-    return comments.get(score // 10, comments[1])
+    # Clamp score to 1-10 range
+    clamped_score = max(1, min(10, score))
+    return comments.get(clamped_score, comments[5])
 
 
 async def get_session_feedback(id: int, auth_id: int):
@@ -630,12 +632,22 @@ async def get_session_feedback(id: int, auth_id: int):
             + avg_vocabulary_100 * 0.20
         )
 
-        # Round scores for comments (use 0-100 scale divided by 10 for lookup)
+        # Round scores for comments (use 0-10 scale for lookup)
+        # Using avg scores directly (0-10 scale) instead of dividing 0-100 by 10
         rounded_fluency = 0  # Not evaluated
-        rounded_pronunciation = round(avg_pronunciation_100 / 10)
-        rounded_accuracy = round(avg_accuracy_100 / 10)
-        rounded_development = round(avg_development_100 / 10)
-        rounded_vocabulary = round(avg_vocabulary_100 / 10)
+        rounded_pronunciation = max(1, min(10, round(avg_pronunciation)))
+        rounded_accuracy = max(1, min(10, round(avg_accuracy)))
+        rounded_development = max(1, min(10, round(avg_development)))
+        rounded_vocabulary = max(1, min(10, round(avg_vocabulary)))
+
+        # Log for debugging
+        logger.info(
+            f"Session {id} feedback scores - "
+            f"pronunciation: {avg_pronunciation:.2f} (rounded: {rounded_pronunciation}), "
+            f"accuracy: {avg_accuracy:.2f} (rounded: {rounded_accuracy}), "
+            f"development: {avg_development:.2f} (rounded: {rounded_development}), "
+            f"vocabulary: {avg_vocabulary:.2f} (rounded: {rounded_vocabulary})"
+        )
 
         feedback_response = SessionFeedbackResponse(
             fluency_comment=get_fluency_comment(rounded_fluency),
