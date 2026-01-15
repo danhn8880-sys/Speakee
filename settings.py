@@ -32,6 +32,9 @@ class Settings(BaseSettings):
 
     ENVIRONMENT: Literal["development", "production"] = "development"
 
+    TRITON_HTTP_URL: str
+    TRITON_GRPC_URL: str
+
     # 2. Khai báo thông tin Database cho cả 2 môi trường
     POSTGRES_SERVER: str
     POSTGRES_PORT: int
@@ -104,7 +107,11 @@ class Settings(BaseSettings):
     MINIO_ENDPOINT: str = os.getenv("MINIO_ENDPOINT")
     MINIO_ACCESS_KEY: str = os.getenv("MINIO_ACCESS_KEY")
     MINIO_SECRET_KEY: str = os.getenv("MINIO_SECRET_KEY")
-    MINIO_SECURE: bool = os.getenv("MINIO_SECURE", "false").lower() == "true"
+
+    @property
+    def MINIO_SECURE(self) -> bool:
+        return self.ENVIRONMENT == "production"
+
     PRESIGNED_URL_EXPIRY: int = int(os.getenv("MINIO_PRESIGNED_URL_EXPIRY", "3600"))
     MINIO_AUDIO_BUCKET: str = os.getenv("MINIO_AUDIO_BUCKET", "audio-files")
     MINIO_IMAGE_BUCKET: str = os.getenv("MINIO_IMAGE_BUCKET", "scenario-images")

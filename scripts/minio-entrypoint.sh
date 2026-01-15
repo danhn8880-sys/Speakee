@@ -22,11 +22,15 @@ if command -v mc > /dev/null 2>&1; then
     # Set up mc alias
     mc alias set myminio http://localhost:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin}
     
+    # Create buckets if they don't exist
+    mc mb myminio/scenario-images --ignore-existing || true
+    mc mb myminio/audio-files --ignore-existing || true
+    
     # Set public download policy for scenario-images
-    mc anonymous set download myminio/scenario-images
+    mc anonymous set download myminio/scenario-images || true
     
     # Set public download policy for audio-files bucket (all audio)
-    mc anonymous set download myminio/audio-files
+    mc anonymous set download myminio/audio-files || true
     
     echo "✅ Buckets created and policies set!"
 else

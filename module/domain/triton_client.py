@@ -4,6 +4,7 @@ Pure gRPC implementation for Triton Inference Server
 Provides STT, TTS, and Pronunciation Assessment services
 """
 
+from settings import settings
 import asyncio
 import io
 import os
@@ -16,6 +17,7 @@ import librosa
 import numpy as np
 import scipy.io.wavfile as wavfile
 import tritonclient.grpc as grpcclient
+import tritonclient.http as httpclient
 from loguru import logger
 
 from module.database.minio_client import MinioClient
@@ -62,9 +64,12 @@ class TritonClient:
         Args:
             url: Triton server URL (default: from env or localhost:8001)
         """
-        self.url = url or os.getenv("TRITON_SERVER_URL", "localhost:8001")
-        self.client = grpcclient.InferenceServerClient(url=self.url)
-        logger.info(f"TritonClient initialized: {self.url}")
+        if settings.ENVIRONMENT == "development":
+            self.url = url or settings.TRITON_HTTP_URL
+            self.client = httpclient.InferenceServerClient(url=self.url)
+        else:
+            self.url = url or settings.TRITON_GRPC_URL
+            self.client = grpcclient.InferenceServerClient(url=self.url)
 
     # ============= STT Service =============
 

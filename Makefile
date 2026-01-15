@@ -154,7 +154,7 @@ migration-revision:
 
 # Áp dụng tất cả migrations chưa chạy (upgrade to head)
 # Ví dụ: make migration-revision MSG='update_user_model'
-migration-upgrade:
+migration-up:
 	@echo "Upgrading database to latest migration..."
 	@if [ -z "$(REV)" ]; then \
 		uv run alembic upgrade head; \

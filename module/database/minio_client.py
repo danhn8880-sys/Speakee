@@ -25,6 +25,7 @@ class MinioClient:
             secret_key=settings.MINIO_SECRET_KEY,
             secure=settings.MINIO_SECURE,
         )
+        self.initialize_buckets()
         logger.info(
             f"MinIO client initialized with endpoint: {settings.MINIO_ENDPOINT}"
         )
@@ -336,4 +337,3 @@ class MinioClient:
 
 
 minio_client = MinioClient()
-minio_client.initialize_buckets()

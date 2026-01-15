@@ -12,8 +12,7 @@ from fastapi_sqlalchemy import db
 
 from api.controller.message_type import MessageType
 from api.conversation import ConversationConfig, ConversationHandler
-from module.database.postgre.repository import (scenario_repository,
-                                                session_repository)
+from module.database.postgre.repository import scenario_repository, session_repository
 from module.database.redis_client import redis_client
 from module.utils.log import setup_logger
 
