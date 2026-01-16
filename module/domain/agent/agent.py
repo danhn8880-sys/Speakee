@@ -2,10 +2,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional, Union, Type
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from pydantic import BaseModel
-from module.utils.log import setup_logger
 from settings import settings
-
-logger = setup_logger(__name__)
 
 
 class Agent:

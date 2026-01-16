@@ -4,9 +4,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.responses import Response, JSONResponse
 from module.utils import jwttoken
 from jose import JWTError
-from module.utils.log import setup_logger
-
-logger = setup_logger(__name__)
+from module.utils.log import Logger
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
@@ -34,7 +32,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         header_token = request.headers.get("Authorization")
         token = cookie_token or header_token
         if not token:
-            logger.error("No token found")
+            Logger.error("No token found")
             return JSONResponse(
                 status_code=401,
                 content={
@@ -48,7 +46,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
             token_data = jwttoken.verify_token(token)
             request.state.auth_id = token_data.auth_id
         except JWTError:
-            logger.error("Invalid token")
+            Logger.error("Invalid token")
             return JSONResponse(
                 status_code=401,
                 content={

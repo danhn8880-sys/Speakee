@@ -17,9 +17,6 @@ from api.schema.api_response_schema import MessageResponse
 from fastapi.security import OAuth2PasswordBearer
 from settings import settings
 
-from module.utils.log import setup_logger
-
-logger = setup_logger(__name__)
 
 router = APIRouter(tags=["Authentication"])
 
