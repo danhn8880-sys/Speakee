@@ -112,9 +112,9 @@ services:
     image: speakee-triton:latest
     container_name: triton-server
     ports:
-      - "8000:8000"  # HTTP API
-      - "8001:8001"  # gRPC
-      - "8002:8002"  # Metrics
+      - "8003:8000"  # HTTP API (mapped to 8003 to avoid conflict)
+      - "8004:8001"  # gRPC (mapped to 8004)
+      - "8005:8002"  # Metrics (mapped to 8005)
     volumes:
       - ./ai/model_repository:/models
       - ~/.cache/huggingface:/app/.cache/huggingface
