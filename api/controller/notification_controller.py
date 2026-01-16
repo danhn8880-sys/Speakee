@@ -2,18 +2,22 @@
 Notification API endpoints
 """
 
+from datetime import datetime
+from typing import List
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi_sqlalchemy import db
+
+from api.schema.api_response_schema import MessageResponse
 from api.schema.notification_schema import (
-    SubscribeRequest,
     NotificationResponse,
     SendNotificationRequest,
+    SubscribeRequest,
 )
-from api.schema.api_response_schema import MessageResponse
-from module.database.postgre import NotificationSubscription, Notification, User
+from module.database.postgre import Notification, NotificationSubscription, User
+from module.utils.log import Logger
 from module.utils.push_notification import send_notification_to_user
 from settings import settings
-from typing import List
 
 router = APIRouter(tags=["Notifications"])
 
@@ -28,21 +32,16 @@ def get_vapid_public_key():
 @router.post("/subscribe")
 def subscribe_to_notifications(req: Request, data: SubscribeRequest):
     """Subscribe to push notifications"""
-
-    from module.utils.log import setup_logger
-
-    logger = setup_logger(__name__)
-
     # Debug log
-    logger.info(f"Subscribe request from auth_id: {req.state.auth_id}")
+    Logger.info(f"Subscribe request from auth_id: {req.state.auth_id}")
 
     # Check if user exists
     user = db.session.query(User).filter(User.auth_id == req.state.auth_id).first()
     if not user:
-        logger.error(f"User {req.state.auth_id} not found in database")
+        Logger.error(f"User {req.state.auth_id} not found in database")
         raise HTTPException(status_code=404, detail="User not found")
 
-    logger.info(f"User found: {user.id} - {user.fullname}")
+    Logger.info(f"User found: {user.id} - {user.fullname}")
 
     # Check if subscription already exists
     existing = (
@@ -58,7 +57,7 @@ def subscribe_to_notifications(req: Request, data: SubscribeRequest):
         existing.is_active = True
         existing.user_agent = data.user_agent
         existing.user_id = user.id
-        logger.info(
+        Logger.info(
             f"Updated existing subscription for endpoint: {data.endpoint[:50]}..."
         )
     else:
@@ -71,7 +70,7 @@ def subscribe_to_notifications(req: Request, data: SubscribeRequest):
             user_agent=data.user_agent,
         )
         db.session.add(subscription)
-        logger.info(f"Created new subscription for user {req.state.auth_id}")
+        Logger.info(f"Created new subscription for user {req.state.auth_id}")
 
     db.session.commit()
 
@@ -138,8 +137,6 @@ def mark_notification_as_read(notification_id: int, request: Request):
 
     if not notification:
         raise HTTPException(status_code=404, detail="Notification not found")
-
-    from datetime import datetime
 
     notification.is_read = True
     notification.read_at = datetime.now()

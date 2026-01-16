@@ -63,6 +63,7 @@ class TritonClient:
 
         Args:
             url: Triton server URL (default: from env TRITON_GRPC_URL)
+            url: Triton server URL (default: from env TRITON_GRPC_URL)
         """
         # Always use gRPC client for both dev and production
         # gRPC is more stable with asyncio and has better performance
@@ -75,7 +76,7 @@ class TritonClient:
     def _create_infer_input(self, name: str, shape: tuple, datatype: str):
         """Create InferInput using the correct client module"""
         return self._client_module.InferInput(name, shape, datatype)
-    
+
     def _create_infer_output(self, name: str):
         """Create InferRequestedOutput using the correct client module"""
         return self._client_module.InferRequestedOutput(name)
@@ -191,7 +192,9 @@ class TritonClient:
             logger.debug(f"Mel features: shape={input_features.shape}")
 
             # Prepare inputs using correct client module
-            inputs = [self._create_infer_input("input_features", input_features.shape, "FP32")]
+            inputs = [
+                self._create_infer_input("input_features", input_features.shape, "FP32")
+            ]
             inputs[0].set_data_from_numpy(input_features)
             outputs = [self._create_infer_output("TEXT")]
 
@@ -359,7 +362,9 @@ class TritonClient:
             input_values = audio_data.reshape(1, -1).astype(np.float32)
 
             # Triton inference using correct client module
-            inputs = [self._create_infer_input("input_values", input_values.shape, "FP32")]
+            inputs = [
+                self._create_infer_input("input_values", input_values.shape, "FP32")
+            ]
             inputs[0].set_data_from_numpy(input_values)
             outputs = [self._create_infer_output("phonemes")]
 

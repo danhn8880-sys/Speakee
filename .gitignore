@@ -43,3 +43,5 @@ ai/model_repository/*/1/model*
 ai/tts/chatterbox/checkpoints/
 
 *.onnx
+
+data/redis-dev

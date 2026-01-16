@@ -12,15 +12,13 @@ from fastapi_sqlalchemy import db
 
 from api.controller.message_type import MessageType
 from api.conversation import ConversationConfig, ConversationHandler
-from module.database.postgre.repository import scenario_repository, session_repository
+from module.database.postgre.repository import (scenario_repository,
+                                                session_repository)
 from module.database.redis_client import redis_client
-from module.utils.log import setup_logger
-
-logger = setup_logger(__name__)
-router = APIRouter()
-
+from module.utils.log import Logger
 
 active_conversations: Dict[str, ConversationHandler] = {}
+router = APIRouter()
 
 
 class WebSocketConversationHandler:
@@ -87,7 +85,7 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
     """
     await websocket.accept()
     session_id_str = str(session_id)
-    logger.info(f"WebSocket conversation connection accepted for session {session_id}")
+    Logger.info(f"WebSocket conversation connection accepted for session {session_id}")
 
     try:
         # Lấy cả scenario và session trong 1 query để tránh 2 lần query DB
@@ -155,7 +153,7 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                     # Text message
                     data = json.loads(message["text"])
                     msg_type = MessageType(data.get("type"))
-                    logger.info(f"Received message type: {msg_type}")
+                    Logger.info(f"Received message type: {msg_type}")
 
                     if msg_type == MessageType.START_CONVERSATION:
                         # Prevent duplicate start_conversation calls (check Redis)
@@ -163,7 +161,7 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                             session_id
                         )
                         if already_started:
-                            logger.warning(
+                            Logger.warning(
                                 f"Conversation already started for session {session_id_str}, ignoring duplicate start_conversation"
                             )
                             await websocket.send_json(
@@ -178,7 +176,7 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                         await redis_client.set_conversation_started(session_id, True)
 
                         # Generate và gửi opening message
-                        logger.info("Starting conversation...")
+                        Logger.info("Starting conversation...")
                         try:
 
                             await conversation_handler.generate_and_send_opening_message()
@@ -192,9 +190,7 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                             )
 
                         except Exception as e:
-                            logger.exception(
-                                f"Error generating opening message: {e}", exc_info=True
-                            )
+                            Logger.exception(f"Error generating opening message: {e}")
                             await websocket.send_json(
                                 {
                                     "type": "error",
@@ -204,22 +200,22 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
 
                     elif msg_type == MessageType.AUDIO_START:
                         # Bắt đầu nhận audio từ user
-                        logger.info(
+                        Logger.info(
                             f"Received audio_start for session {session_id_str}"
                         )
                         audio_buffer = bytearray()
                         is_receiving_audio = True
-                        logger.info("Started receiving user audio")
+                        Logger.info("Started receiving user audio")
 
                     elif msg_type == MessageType.AUDIO_END:
                         # Kết thúc nhận audio, xử lý STT
-                        logger.info(f"Received audio_end for session {session_id_str}")
-                        logger.info(
+                        Logger.info(f"Received audio_end for session {session_id_str}")
+                        Logger.info(
                             f"Audio buffer state: is_receiving_audio={is_receiving_audio}, buffer_size={len(audio_buffer)}"
                         )
                         if is_receiving_audio and len(audio_buffer) > 0:
                             try:
-                                logger.info(
+                                Logger.info(
                                     f"Processing user audio: {len(audio_buffer)} bytes (WebM/Opus format)"
                                 )
                                 # Frontend gửi WebM/Opus, gửi trực tiếp đến STT API
@@ -231,22 +227,20 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                                         audio_bytes
                                     )
                                 )
-                                logger.info(
+                                Logger.info(
                                     "Created task to process user speech (WebM)"
                                 )
                             except Exception as e:
-                                logger.exception(
-                                    f"Error processing user audio: {e}", exc_info=True
-                                )
+                                Logger.exception(f"Error processing user audio: {e}")
                         else:
-                            logger.warning(
+                            Logger.warning(
                                 f"Audio buffer is empty or not receiving. is_receiving_audio={is_receiving_audio}, buffer_size={len(audio_buffer)}"
                             )
                         audio_buffer = bytearray()
                         is_receiving_audio = False
 
                     elif msg_type == MessageType.CANCEL_RECORDING:
-                        logger.info(
+                        Logger.info(
                             f"Received cancel_recording for session {session_id_str}"
                         )
                         audio_buffer = bytearray()
@@ -262,45 +256,41 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                         # This is the start of audio stream (nếu chưa nhận audio_start message)
                         is_receiving_audio = True
                         audio_buffer = bytearray()
-                        logger.info(
+                        Logger.info(
                             "Started receiving audio stream from client (no audio_start message)"
                         )
 
                     audio_buffer.extend(message["bytes"])
-                    logger.debug(
+                    Logger.debug(
                         f"Received audio chunk: {len(message['bytes'])} bytes, total: {len(audio_buffer)}"
                     )
 
             except WebSocketDisconnect:
-                logger.info(f"WebSocket disconnected for session {session_id}")
+                Logger.info(f"WebSocket disconnected for session {session_id}")
                 break
             except RuntimeError as e:
                 # Handle "Cannot call receive once disconnect message has been received"
                 if "disconnect" in str(e).lower() or "receive" in str(e).lower():
-                    logger.info(
+                    Logger.info(
                         f"WebSocket already disconnected for session {session_id}: {e}"
                     )
                     break
-                logger.exception(
-                    f"Runtime error in WebSocket conversation: {e}", exc_info=True
-                )
+                Logger.exception(f"Runtime error in WebSocket conversation: {e}")
             except Exception as e:
-                logger.exception(f"Error in WebSocket conversation: {e}", exc_info=True)
+                Logger.exception(f"Error in WebSocket conversation: {e}")
                 # Try to send error, but don't fail if connection is closed
                 try:
                     await websocket.send_json({"type": "error", "error": str(e)})
                 except (WebSocketDisconnect, RuntimeError) as send_error:
                     # Connection already closed, break loop
-                    logger.info(f"Connection closed while sending error: {send_error}")
+                    Logger.info(f"Connection closed while sending error: {send_error}")
                     break
                 except Exception as send_error:
                     # Other errors when sending, continue loop
-                    logger.exception(
-                        f"Error sending error: {send_error}", exc_info=True
-                    )
+                    Logger.exception(f"Error sending error: {send_error}")
 
     except Exception as e:
-        logger.exception(f"Error setting up WebSocket conversation: {e}", exc_info=True)
+        Logger.exception(f"Error setting up WebSocket conversation: {e}")
     finally:
         # Cleanup in-memory
         if session_id_str in active_conversations:
@@ -309,4 +299,4 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
         # Cleanup Redis
         await redis_client.delete_session_state(session_id)
 
-        logger.info(f"Cleaned up conversation for session {session_id}")
+        Logger.info(f"Cleaned up conversation for session {session_id}")

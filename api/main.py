@@ -5,8 +5,8 @@
 import os
 from contextlib import asynccontextmanager
 
-import httpx
 import fastapi
+import httpx
 import tritonclient.grpc as grpcclient
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
@@ -22,18 +22,17 @@ from api.middleware import AdvancedLoggingMiddleware
 from api.middleware.auth_middleware import AuthMiddleware
 from module.database.minio_client import MinioClient
 from module.database.postgre.database import SessionLocal
-from module.database.redis_client import close_redis, initialize_redis, redis_client
-from module.utils.log import setup_logger
+from module.database.redis_client import (close_redis, initialize_redis,
+                                          redis_client)
+from module.utils.log import Logger
 from settings import settings
-
-logger = setup_logger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(_: fastapi.FastAPI):
     """Lifespan context manager cho startup/shutdown events"""
     # Startup
-    logger.info("Starting up application...")
+    Logger.info("Starting up application...")
 
     # Initialize Redis
     await initialize_redis()
@@ -41,7 +40,7 @@ async def lifespan(_: fastapi.FastAPI):
     yield
 
     # Shutdown
-    logger.info("Shutting down application...")
+    Logger.info("Shutting down application...")
     await close_redis()
 
 
