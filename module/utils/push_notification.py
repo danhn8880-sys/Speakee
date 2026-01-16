@@ -2,14 +2,14 @@
 Web Push Notification utilities using pywebpush
 """
 
-from pywebpush import webpush, WebPushException
-from settings import settings
 import json
 from datetime import datetime
-from module.utils.log import setup_logger
 
-logger = setup_logger(__name__)
+from pywebpush import WebPushException, webpush
 
+from module.database.postgre import Notification, NotificationSubscription
+from module.utils.log import Logger
+from settings import settings
 
 async def send_push_notification(
     subscription_dict: dict,
@@ -62,7 +62,7 @@ async def send_push_notification(
             vapid_claims={"sub": settings.VAPID_CLAIM_EMAIL},
         )
 
-        logger.info(
+        Logger.info(
             f"Push notification sent successfully: {notification_type} to {subscription_dict['endpoint'][:50]}..."
         )
         return True
@@ -74,18 +74,18 @@ async def send_push_notification(
             error_msg += (
                 f" | Status: {e.response.status_code} | Body: {e.response.text}"
             )
-        logger.error(error_msg)
+        Logger.exception(error_msg)
 
         # If subscription is invalid/expired (410 Gone or 404 Not Found)
         if e.response is not None and e.response.status_code in [404, 410]:
-            logger.warning(
+            Logger.warning(
                 f"Subscription expired/invalid: {subscription_dict['endpoint'][:50]}..."
             )
             return "EXPIRED"
 
         return False
     except Exception as e:
-        logger.error(
+        Logger.exception(
             f"Unexpected error sending push notification: {type(e).__name__}: {e}"
         )
         return False
@@ -113,8 +113,6 @@ async def send_notification_to_user(
     Returns:
         int: Number of successful sends
     """
-    from module.database.postgre import NotificationSubscription, Notification
-
     if not db_session:
         raise ValueError("db_session is required")
 
@@ -129,7 +127,7 @@ async def send_notification_to_user(
     )
 
     if not subscriptions:
-        logger.info(f"No active subscriptions for user {user_id}")
+        Logger.info(f"No active subscriptions for user {user_id}")
         return 0
 
     # Save notification to history
@@ -168,7 +166,7 @@ async def send_notification_to_user(
         elif result:
             success_count += 1
 
-    logger.info(
+    Logger.info(
         f"Sent notification to {success_count}/{len(subscriptions)} subscriptions for user {user_id}"
     )
     return success_count
