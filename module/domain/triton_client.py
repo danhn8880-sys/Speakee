@@ -62,20 +62,15 @@ class TritonClient:
         Initialize Triton client
 
         Args:
-            url: Triton server URL (default: from env or localhost:8001)
+            url: Triton server URL (default: from env TRITON_GRPC_URL)
         """
-        self.is_http = settings.ENVIRONMENT == "development"
-        
-        if self.is_http:
-            self.url = url or settings.TRITON_HTTP_URL
-            self.client = httpclient.InferenceServerClient(url=self.url)
-            self._client_module = httpclient
-            logger.info(f"TritonClient initialized with HTTP client: {self.url}")
-        else:
-            self.url = url or settings.TRITON_GRPC_URL
-            self.client = grpcclient.InferenceServerClient(url=self.url)
-            self._client_module = grpcclient
-            logger.info(f"TritonClient initialized with gRPC client: {self.url}")
+        # Always use gRPC client for both dev and production
+        # gRPC is more stable with asyncio and has better performance
+        self.is_http = False
+        self.url = url or settings.TRITON_GRPC_URL
+        self.client = grpcclient.InferenceServerClient(url=self.url)
+        self._client_module = grpcclient
+        logger.info(f"TritonClient initialized with gRPC client: {self.url}")
     
     def _create_infer_input(self, name: str, shape: tuple, datatype: str):
         """Create InferInput using the correct client module"""
