@@ -72,7 +72,7 @@ class TritonClient:
         self.client = grpcclient.InferenceServerClient(url=self.url)
         self._client_module = grpcclient
         logger.info(f"TritonClient initialized with gRPC client: {self.url}")
-    
+
     def _create_infer_input(self, name: str, shape: tuple, datatype: str):
         """Create InferInput using the correct client module"""
         return self._client_module.InferInput(name, shape, datatype)
@@ -476,7 +476,8 @@ class TritonClient:
                         temp_audio_path = os.path.join(
                             temp_audio_dir, f"{word_lower}.wav"
                         )
-                        minio_object_name = f"pronunciation/{word_lower}.wav"
+                        # Object name với folder prefix đã bao gồm từ settings
+                        minio_object_name = f"{settings.MINIO_AUDIO_FOLDER}/pronunciation/{word_lower}.wav"
 
                         # Check if already exists in MinIO
                         if minio_client.audio_exists(minio_object_name):
@@ -496,19 +497,19 @@ class TritonClient:
 
                                 logger.info(f"✓ TTS audio created: {word}")
 
-                                # Upload to MinIO
-                                minio_client.upload_audio(
+                                # Upload to MinIO (use object name without prefix, upload_audio will add it)
+                                full_object_name = minio_client.upload_audio(
                                     file_data=audio_bytes,
-                                    object_name=minio_object_name,
+                                    object_name=f"pronunciation/{word_lower}.wav",
                                     content_type="audio/wav",
                                 )
 
-                                # Get public URL
+                                # Get public URL using full object name returned from upload
                                 audio_url = minio_client.get_public_audio_url(
-                                    minio_object_name
+                                    full_object_name
                                 )
                                 audio_urls[word] = audio_url
-                                logger.info(f"✓ Uploaded to MinIO: {minio_object_name}")
+                                logger.info(f"✓ Uploaded to MinIO: {full_object_name}")
 
                             except Exception as e:
                                 logger.error(f"❌ Failed TTS/upload for {word}: {e}")
