@@ -155,8 +155,10 @@ def process_conversation_message(
                         user_audio=user_audio,
                         user_text=user_text,
                         ai_text=current_ai_text,
-                        conversation_history=conversation_history[:-1],  # Exclude current user message
-                        language="en"
+                        conversation_history=conversation_history[
+                            :-1
+                        ],  # Exclude current user message
+                        language="en",
                     )
                 )
 
@@ -177,9 +179,10 @@ def process_conversation_message(
         if user_audio:
             try:
                 object_name = f"sessions/{session_id}/user_{ts}.webm"
-                minio_client.upload_audio(user_audio, object_name)
-                user_audio_url = minio_client.get_presigned_url(object_name)
-                logger.info(f"✅ Uploaded user audio: {object_name}")
+                # upload_audio trả về full path với folder prefix (audio-files/...)
+                full_object_name = minio_client.upload_audio(user_audio, object_name)
+                user_audio_url = minio_client.get_presigned_url(full_object_name)
+                logger.info(f"✅ Uploaded user audio: {full_object_name}")
             except Exception as e:
                 logger.error(f"❌ Failed to upload user audio: {e}")
 
@@ -187,10 +190,11 @@ def process_conversation_message(
         for i, audio_bytes in enumerate(ai_audio_list):
             try:
                 object_name = f"sessions/{session_id}/ai_{ts}_{i}.wav"
-                minio_client.upload_audio(audio_bytes, object_name)
-                url = minio_client.get_presigned_url(object_name)
+                # upload_audio trả về full path với folder prefix (audio-files/...)
+                full_object_name = minio_client.upload_audio(audio_bytes, object_name)
+                url = minio_client.get_presigned_url(full_object_name)
                 ai_audio_urls.append(url)
-                logger.info(f"✅ Uploaded AI audio [{i}]: {object_name}")
+                logger.info(f"✅ Uploaded AI audio [{i}]: {full_object_name}")
             except Exception as e:
                 logger.error(f"❌ Failed to upload AI audio [{i}]: {e}")
 

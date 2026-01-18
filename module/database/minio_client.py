@@ -39,21 +39,19 @@ class MinioClient:
 
     def initialize_buckets(self) -> None:
         """
-        Khởi tạo các buckets cần thiết khi startup.
+        Khởi tạo bucket chính khi startup.
         Tạo bucket nếu chưa tồn tại.
         """
-        buckets_to_create = [settings.MINIO_AUDIO_BUCKET, settings.MINIO_IMAGE_BUCKET]
-
-        for bucket_name in buckets_to_create:
-            try:
-                if not self.client.bucket_exists(bucket_name):
-                    self.client.make_bucket(bucket_name)
-                    logger.info(f"✅ Created bucket: {bucket_name}")
-                else:
-                    logger.info(f"📦 Bucket already exists: {bucket_name}")
-            except S3Error as e:
-                logger.error(f"❌ Error creating bucket {bucket_name}: {e}")
-                raise
+        bucket_name = settings.MINIO_BUCKET
+        try:
+            if not self.client.bucket_exists(bucket_name):
+                self.client.make_bucket(bucket_name)
+                logger.info(f"✅ Created bucket: {bucket_name}")
+            else:
+                logger.info(f"📦 Bucket already exists: {bucket_name}")
+        except S3Error as e:
+            logger.error(f"❌ Error creating bucket {bucket_name}: {e}")
+            raise
 
     def upload_audio(
         self,
@@ -69,15 +67,17 @@ class MinioClient:
             file_data: Dữ liệu audio (bytes, BytesIO hoặc file object)
             object_name: Tên object trên MinIO (ví dụ: "sessions/123/audio_001.wav")
             content_type: MIME type của file (default: audio/wav)
-            bucket_name: Tên bucket (default: audio-files)
+            bucket_name: Tên bucket (default: speakee-dev hoặc speakee-prod)
 
         Returns:
-            str: Object name đã upload
+            str: Object name đã upload (với folder prefix)
 
         Raises:
             S3Error: Nếu có lỗi khi upload
         """
-        bucket = bucket_name or settings.MINIO_AUDIO_BUCKET
+        bucket = bucket_name or settings.MINIO_BUCKET
+        # Thêm folder prefix: audio-files/object_name
+        full_object_name = f"{settings.MINIO_AUDIO_FOLDER}/{object_name}"
 
         # Convert bytes to BytesIO if needed
         if isinstance(file_data, bytes):
@@ -99,15 +99,15 @@ class MinioClient:
         try:
             self.client.put_object(
                 bucket_name=bucket,
-                object_name=object_name,
+                object_name=full_object_name,
                 data=file_data,
                 length=file_size,
                 content_type=content_type,
             )
-            logger.info(f"✅ Uploaded audio: {object_name} ({file_size} bytes)")
-            return object_name
+            logger.info(f"✅ Uploaded audio: {full_object_name} ({file_size} bytes)")
+            return full_object_name
         except S3Error as e:
-            logger.error(f"❌ Error uploading audio {object_name}: {e}")
+            logger.error(f"❌ Error uploading audio {full_object_name}: {e}")
             raise
 
     def upload_image(
@@ -124,15 +124,17 @@ class MinioClient:
             file_data: Dữ liệu image (bytes, BytesIO hoặc file object)
             object_name: Tên object trên MinIO (ví dụ: "scenarios/123/cover.png")
             content_type: MIME type của file (default: image/png)
-            bucket_name: Tên bucket (default: scenario-images)
+            bucket_name: Tên bucket (default: speakee-dev hoặc speakee-prod)
 
         Returns:
-            str: Object name đã upload
+            str: Object name đã upload (với folder prefix)
 
         Raises:
             S3Error: Nếu có lỗi khi upload
         """
-        bucket = bucket_name or settings.MINIO_IMAGE_BUCKET
+        bucket = bucket_name or settings.MINIO_BUCKET
+        # Thêm folder prefix: scenario-images/object_name
+        full_object_name = f"{settings.MINIO_IMAGE_FOLDER}/{object_name}"
 
         # Convert bytes to BytesIO if needed
         if isinstance(file_data, bytes):
@@ -154,15 +156,15 @@ class MinioClient:
         try:
             self.client.put_object(
                 bucket_name=bucket,
-                object_name=object_name,
+                object_name=full_object_name,
                 data=file_data,
                 length=file_size,
                 content_type=content_type,
             )
-            logger.info(f"✅ Uploaded image: {object_name} ({file_size} bytes)")
-            return object_name
+            logger.info(f"✅ Uploaded image: {full_object_name} ({file_size} bytes)")
+            return full_object_name
         except S3Error as e:
-            logger.error(f"❌ Error uploading image {object_name}: {e}")
+            logger.error(f"❌ Error uploading image {full_object_name}: {e}")
             raise
 
     def get_image_url(
@@ -175,19 +177,19 @@ class MinioClient:
         """
         Get URL for image file accessible by clients.
 
-        For public buckets (scenario-images), returns a simple public URL.
+        For public buckets, returns a simple public URL.
         For private buckets, use use_presigned=True to get a signed URL.
 
         Args:
-            object_name: Tên object trên MinIO
-            bucket_name: Tên bucket (default: scenario-images)
+            object_name: Tên object trên MinIO (đã bao gồm folder prefix)
+            bucket_name: Tên bucket (default: speakee-dev hoặc speakee-prod)
             use_presigned: Dùng presigned URL thay vì public URL
             expiry_seconds: Thời gian hết hạn URL (giây, default: 3600)
 
         Returns:
             str: Public URL hoặc Presigned URL
         """
-        bucket = bucket_name or settings.MINIO_IMAGE_BUCKET
+        bucket = bucket_name or settings.MINIO_BUCKET
 
         if use_presigned:
             # Generate presigned URL and replace internal endpoint with public URL
@@ -221,8 +223,8 @@ class MinioClient:
         Download audio file từ MinIO.
 
         Args:
-            object_name: Tên object trên MinIO
-            bucket_name: Tên bucket (default: audio-files)
+            object_name: Tên object trên MinIO (đã bao gồm folder prefix)
+            bucket_name: Tên bucket (default: speakee-dev hoặc speakee-prod)
 
         Returns:
             bytes: Nội dung file audio
@@ -230,7 +232,7 @@ class MinioClient:
         Raises:
             S3Error: Nếu có lỗi khi download
         """
-        bucket = bucket_name or settings.MINIO_AUDIO_BUCKET
+        bucket = bucket_name or settings.MINIO_BUCKET
 
         try:
             response = self.client.get_object(bucket, object_name)
@@ -252,13 +254,13 @@ class MinioClient:
         Get public URL for audio file (for public prefixes like pronunciation/)
 
         Args:
-            object_name: Tên object trên MinIO (e.g., "pronunciation/word.wav")
-            bucket_name: Tên bucket (default: audio-files)
+            object_name: Tên object trên MinIO (đã bao gồm folder prefix)
+            bucket_name: Tên bucket (default: speakee-dev hoặc speakee-prod)
 
         Returns:
             str: Public URL
         """
-        bucket = bucket_name or settings.MINIO_AUDIO_BUCKET
+        bucket = bucket_name or settings.MINIO_BUCKET
         url = f"{settings.MINIO_PUBLIC_URL}/{bucket}/{object_name}"
         logger.debug(f"Generated public URL for audio: {object_name}")
         return url
@@ -273,14 +275,14 @@ class MinioClient:
         Tạo public URL để truy cập audio file (không hết hạn).
 
         Args:
-            object_name: Tên object trên MinIO
-            bucket_name: Tên bucket (default: audio-files)
+            object_name: Tên object trên MinIO (đã bao gồm folder prefix)
+            bucket_name: Tên bucket (default: speakee-dev hoặc speakee-prod)
             expiry_seconds: Không sử dụng (giữ để tương thích)
 
         Returns:
             str: Public URL
         """
-        bucket = bucket_name or settings.MINIO_AUDIO_BUCKET
+        bucket = bucket_name or settings.MINIO_BUCKET
 
         # Return public URL (no expiry) - bucket must be set to public
         internal_url = f"{settings.MINIO_PUBLIC_URL}/{bucket}/{object_name}"
@@ -295,8 +297,8 @@ class MinioClient:
         Xóa audio file khỏi MinIO.
 
         Args:
-            object_name: Tên object trên MinIO
-            bucket_name: Tên bucket (default: audio-files)
+            object_name: Tên object trên MinIO (đã bao gồm folder prefix)
+            bucket_name: Tên bucket (default: speakee-dev hoặc speakee-prod)
 
         Returns:
             bool: True nếu xóa thành công
@@ -304,7 +306,7 @@ class MinioClient:
         Raises:
             S3Error: Nếu có lỗi khi xóa
         """
-        bucket = bucket_name or settings.MINIO_AUDIO_BUCKET
+        bucket = bucket_name or settings.MINIO_BUCKET
 
         try:
             self.client.remove_object(bucket, object_name)
@@ -319,13 +321,13 @@ class MinioClient:
         Kiểm tra audio file có tồn tại không.
 
         Args:
-            object_name: Tên object trên MinIO
-            bucket_name: Tên bucket (default: audio-files)
+            object_name: Tên object trên MinIO (đã bao gồm folder prefix)
+            bucket_name: Tên bucket (default: speakee-dev hoặc speakee-prod)
 
         Returns:
             bool: True nếu file tồn tại
         """
-        bucket = bucket_name or settings.MINIO_AUDIO_BUCKET
+        bucket = bucket_name or settings.MINIO_BUCKET
 
         try:
             self.client.stat_object(bucket, object_name)
