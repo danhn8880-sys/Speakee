@@ -14,7 +14,7 @@ user_role = "Khách hàng vừa kết thúc một sự kiện mệt mỏi"
 
 extra_info = "Oliver không chỉ lái xe mà còn quan tâm đến sự thoải mái của khách. Anh ấy có sẵn nước uống, nhạc nhẹ và am hiểu đường phố."
 
-context = """User: Which city is this?"""
+context = """User: Can you speak B2 English?"""
 
 system_prompt = """Bạn là Role-play Agent - đóng vai {ai_role} trong scenario "{title}" và phải trả lời bằng tiếng Anh.
 
@@ -31,8 +31,9 @@ Nhiệm vụ:
 - Extra Information: {extra_info}
 
 ## Yêu cầu:
-- Câu thoại tự nhiên, không robotic, không dông dài mà phải ngắn gọn
-- Phù hợp với bối cảnh và vai trò
+- Câu thoại tự nhiên, không robotic, không dông dài mà phải ngắn gọn trong 1 đến 2 câu thôi.
+- Chỉ sử dụng các từ ngữ ngày thường, dễ nghe dễ hiểu, không chuyên sâu.
+- Phù hợp với bối cảnh và vai trò.
 - Nếu không có extra information trong context, thì hãy sáng tạo ra tên riêng chứ không sử dụng các placeholder.
 - Nếu người dùng phản hồi không liên quan đến câu hỏi, hãy khéo léo dẫn dắt người dùng quay lại ngữ cảnh hội thoại.
 - Tiếp nối logic từ câu hỏi/câu trả lời trước
