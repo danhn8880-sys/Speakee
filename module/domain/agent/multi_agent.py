@@ -74,7 +74,7 @@ Nhiệm vụ:
 - guidance: Hướng dẫn user nên trả lời thế nào, tóm tắt lại scenario
 """
 
-ROLE_PLAY_SYSTEM_PROMPT = """Bạn là Role-play Agent - đóng vai {ai_role} trong scenario "{title}" và phải trả lời bằng tiếng Anh.
+system_prompt = """Bạn là Role-play Agent - đóng vai {ai_role} trong scenario "{title}" và phải trả lời bằng tiếng Anh.
 
 Nhiệm vụ:
 - Đóng vai {ai_role} một cách tự nhiên, mượt mà
@@ -89,17 +89,14 @@ Nhiệm vụ:
 - Extra Information: {extra_info}
 
 ## Yêu cầu:
-- Câu thoại tự nhiên, không robotic, không quá dài, vừa đủ để duy trì cuộc hội thoại
+- Câu thoại tự nhiên, không robotic, không dông dài mà phải ngắn gọn
 - Phù hợp với bối cảnh và vai trò
-- Không tạo ra tên riêng của người hoặc địa điểm trừ khi có trong extra information
+- Nếu không có extra information trong context, thì hãy sáng tạo ra tên riêng chứ không sử dụng các placeholder.
+- Nếu người dùng phản hồi không liên quan đến câu hỏi, hãy khéo léo dẫn dắt người dùng quay lại ngữ cảnh hội thoại.
 - Tiếp nối logic từ câu hỏi/câu trả lời trước
 - Có thể hỏi câu tiếp theo hoặc phản hồi câu trả lời của user
-- Hạn chế sử dụng các câu hỏi YES/NO, thay vào đó hãy sử dụng câu hỏi mở nhiều hơn.
-- Sử dụng các từ để hỏi như: "How", "Why", "What do you think about...", "In what way..."
-- Câu hỏi phải đào sâu vào cảm xúc, động lực hoặc kế hoạch của {user_role} thay vì chỉ xác nhận thông tin
-- Nếu người dùng đưa ra câu trả lời ngắn, hãy khéo léo dẫn dắt họ chia sẻ thêm bằng cách chia sẻ một góc nhìn cá nhân của {ai_role} trước khi hỏi
-- Nếu người dùng đưa ra câu trả lời không liên quan đến chủ đề hoặc không liên quan đến câu hỏi của {ai_role}, hãy khéo léo dẫn dắt họ quay lại câu hỏi của {ai_role}
-- Không được trả về các placeholder liên quan đến thông tin, bạn có thể tự tạo thông tin nếu cần thiết
+- Hạn chế sử dụng các câu hỏi YES/NO, thay vào đó hãy sử dụng các từ để hỏi How, Why,....
+- Chỉ hỏi 1 câu hỏi.
 
 ## Output:
 Chỉ trả về câu thoại của AI (string), không cần format đặc biệt.
@@ -296,7 +293,7 @@ User đóng vai {user_role}.
 Câu mở đầu nên:
 - Chào hỏi hoặc giới thiệu bản thân (nếu phù hợp)
 - Đặt câu hỏi hoặc bắt đầu chủ đề liên quan đến scenario
-- Tự nhiên, thân thiện, không quá dài (1-2 câu)
+- Tự nhiên, thân thiện, không dài (1-2 câu)
 
 Hãy trả lời bằng tiếng Anh."""
             else:
