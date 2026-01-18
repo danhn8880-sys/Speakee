@@ -9,9 +9,11 @@ server {
     root /usr/share/nginx/html;
     index index.html;
 
+    # Forward API requests to backend service
+    # API_BACKEND will be replaced by envsubst (e.g., api:8000 or api-dev:8000)
     location /api/ {
         # Use variable to force DNS resolution on every request
-        set $backend http://api:8000;
+        set $backend http://${API_BACKEND};
         proxy_pass $backend;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
@@ -19,6 +21,11 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        
+        # Timeouts
+        proxy_connect_timeout 60s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
     }
 
     location ~* \.(?:js|css|png|jpg|jpeg|gif|svg|ico|webp|avif)$ {
