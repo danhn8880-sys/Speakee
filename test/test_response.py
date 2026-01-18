@@ -14,6 +14,8 @@ user_role = "Khách hàng vừa kết thúc một sự kiện mệt mỏi"
 
 extra_info = "Oliver không chỉ lái xe mà còn quan tâm đến sự thoải mái của khách. Anh ấy có sẵn nước uống, nhạc nhẹ và am hiểu đường phố."
 
+context = """User: I am going to be here for 1 weeks, wil you help me to travel around?"""
+
 system_prompt = """Bạn là Role-play Agent - đóng vai {ai_role} trong scenario "{title}" và phải trả lời bằng tiếng Anh.
 
 Nhiệm vụ:
@@ -34,14 +36,17 @@ Nhiệm vụ:
 - Không tạo ra tên riêng của người hoặc địa điểm trừ khi có trong extra information
 - Tiếp nối logic từ câu hỏi/câu trả lời trước
 - Có thể hỏi câu tiếp theo hoặc phản hồi câu trả lời của user
-- Hạn chế sử dụng các câu hỏi YES/NO, thay vào đó hãy sử dụng câu hỏi mở nhiều hơn.
-- Sử dụng các từ để hỏi như: "How", "Why", "What do you think about...", "In what way..."
+- Hạn chế sử dụng các câu hỏi YES/NO, thay vào đó hãy sử dụng 1 câu hỏi.
 
 ## Output:
 Chỉ trả về câu thoại của AI (string), không cần format đặc biệt.
 """
 
-user_prompt = f"""User: Hi, do you my driver?"""
+user_prompt = f"""Dựa vào context scenario và câu trả lời của user, hãy tạo câu thoại tiếp theo của bạn (đóng vai {ai_role}).
+
+    {context}
+
+    Hãy trả lời một cách tự nhiên, phù hợp với vai trò và bối cảnh."""
 
 response = asyncio.run(llm.generate(system_prompt=system_prompt, user_prompt=user_prompt))
 
