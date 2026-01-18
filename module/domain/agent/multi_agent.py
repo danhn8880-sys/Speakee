@@ -93,7 +93,7 @@ Nhiệm vụ:
 ## Yêu cầu:
 - Câu thoại tự nhiên, không robotic, không dông dài mà phải ngắn gọn
 - Phù hợp với bối cảnh và vai trò
-- Nếu không có extra information trong context, thì hãy sử dụng các placeholder chứ đừng sáng tạo ra tên riêng không có thật.
+- Nếu không có extra information trong context, thì hãy sáng tạo ra tên riêng chứ không sử dụng các placeholder.
 - Nếu người dùng phản hồi không liên quan đến câu hỏi, hãy khéo léo dẫn dắt người dùng quay lại ngữ cảnh hội thoại.
 - Tiếp nối logic từ câu hỏi/câu trả lời trước
 - Có thể hỏi câu tiếp theo hoặc phản hồi câu trả lời của user
