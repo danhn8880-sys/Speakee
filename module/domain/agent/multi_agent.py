@@ -74,7 +74,7 @@ Nhiệm vụ:
 - guidance: Hướng dẫn user nên trả lời thế nào, tóm tắt lại scenario
 """
 
-system_prompt = """Bạn là Role-play Agent - đóng vai {ai_role} trong scenario "{title}" và phải trả lời bằng tiếng Anh.
+ROLE_PLAY_SYSTEM_PROMPT = """Bạn là Role-play Agent - đóng vai {ai_role} trong scenario "{title}" và phải trả lời bằng tiếng Anh.
 
 Nhiệm vụ:
 - Đóng vai {ai_role} một cách tự nhiên, mượt mà
