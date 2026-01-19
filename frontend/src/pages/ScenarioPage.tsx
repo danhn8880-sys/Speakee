@@ -417,7 +417,7 @@ export default function ScenarioPage() {
                     >
                         <div className="mb-4 -mt-4 overflow-hidden">
                             <div className="pt-2 space-y-4">
-                                <div className="p-4 border border-gray-100 bg-gray-50 rounded-xl">
+                                <div className="p-4 border border-gray-100 bg-gray-50 rounded-xl max-h-[60vh] overflow-y-auto">
                                     <h4 className="mb-3 font-bold text-gray-900">
                                         Gợi ý trả lời
                                     </h4>
