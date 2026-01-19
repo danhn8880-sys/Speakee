@@ -1,7 +1,8 @@
+
 from fastapi_sqlalchemy import db
 from sqlalchemy import DateTime, desc
 from datetime import datetime, timedelta
-from ..tables import Session
+from ..tables import Session, Scenario
 
 
 def create_session(data: Session):
@@ -35,6 +36,7 @@ def get_session(session_id: int, user_id: int):
     )
 
 
+
 def get_sessions_by_scenario_id(
     scenario_id: int, user_id: int, skip: int = 0, limit: int = 10
 ):
@@ -42,6 +44,21 @@ def get_sessions_by_scenario_id(
     return (
         db.session.query(Session)
         .filter(Session.scenario_id == scenario_id, Session.user_id == user_id)
+        .order_by(desc(Session.id))
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+
+def get_sessions_by_scenario_type_id(
+    type_id: int, user_id: int, skip: int = 0, limit: int = 10
+):
+    """Lấy danh sách session theo loại kịch bản"""
+    return (
+        db.session.query(Session)
+        .join(Scenario, Session.scenario_id == Scenario.id)
+        .filter(Scenario.type_id == type_id, Session.user_id == user_id)
         .order_by(desc(Session.id))
         .offset(skip)
         .limit(limit)

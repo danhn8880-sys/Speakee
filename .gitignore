@@ -44,4 +44,6 @@ ai/tts/chatterbox/checkpoints/
 
 *.onnx
 
+node_modules
+
 data/redis-dev

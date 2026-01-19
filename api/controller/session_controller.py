@@ -37,9 +37,14 @@ def create_session(data: SessionRequest, request: Request):
 def get_all_sessions(request: Request, offset: int = 1, limit: int = 10):
     return session_service.get_all_sessions(request.state.auth_id, offset, limit)
 
+
 @router.get("/byscenario/{id}", response_model=MessageResponse)
 def get_session_by_scenario(id: int, request: Request, offset: int = 1, limit: int = 10):
     return session_service.get_sessions_by_scenario_id(id, request.state.auth_id, offset, limit)
+
+@router.get("/by-scenario-type/{type_id}", response_model=MessageResponse)
+def get_session_by_scenario_type(type_id: int, request: Request, offset: int = 1, limit: int = 10):
+    return session_service.get_sessions_by_scenario_type(type_id, request.state.auth_id, offset, limit)
 
 @router.get("/{id}", response_model=MessageResponse)
 def get_session(id: int, request: Request):

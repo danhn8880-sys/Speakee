@@ -254,6 +254,7 @@ def _calculate_session_score(session_id: int):
     )
 
 
+
 def get_sessions_by_scenario_id(scenario_id: int, auth_id: int, offset: int = 1, limit: int = 10):
     try:
         user_id = user_repository.get_user_id_by_auth_id(auth_id)
@@ -262,6 +263,34 @@ def get_sessions_by_scenario_id(scenario_id: int, auth_id: int, offset: int = 1,
 
         skip = (offset - 1) * limit
         data = session_repository.get_sessions_by_scenario_id(scenario_id, user_id, skip, limit)
+        
+        if not data:
+            return MessageResponse(status_code=200, is_successful=True, data={"items": [], "has_more": False})
+
+        sessions = [SessionResponse.model_validate(row.__dict__) for row in data]
+        has_more = len(sessions) == limit
+
+        return MessageResponse(
+            status_code=200,
+            is_successful=True,
+            data=[s.model_dump() for s in sessions],
+            metadata={
+                "has_more": has_more,
+                "current_page": offset
+            }
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal error: {e}")
+
+
+def get_sessions_by_scenario_type(type_id: int, auth_id: int, offset: int = 1, limit: int = 10):
+    try:
+        user_id = user_repository.get_user_id_by_auth_id(auth_id)
+        if not user_id:
+            return MessageResponse(status_code=404, is_successful=False, data="User not found")
+
+        skip = (offset - 1) * limit
+        data = session_repository.get_sessions_by_scenario_type_id(type_id, user_id, skip, limit)
         
         if not data:
             return MessageResponse(status_code=200, is_successful=True, data={"items": [], "has_more": False})

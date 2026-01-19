@@ -238,6 +238,7 @@ def get_user_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
 
+
 def get_system_scenarios(offset: int = 1, limit: int = 10):
     try:
         skip = (offset - 1) * limit
@@ -251,6 +252,35 @@ def get_system_scenarios(offset: int = 1, limit: int = 10):
 
         return MessageResponse(
             status_code=200, is_successful=True, data=data, metadata=metadata
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal error: {e}")
+
+
+
+def get_scenarios_by_type(type_id: int, offset: int = 1, limit: int = 10):
+    try:
+        skip = (offset - 1) * limit
+        data = scenario_repository.get_scenarios_by_type(type_id, skip, limit)
+
+        paginated_data = _format_paginated_data(data, offset, limit)
+        data = paginated_data.get("items")
+        metadata = {}
+        metadata["has_more"] = paginated_data.get("has_more", False)
+        metadata["current_page"] = paginated_data.get("current_page", 1)
+
+        return MessageResponse(
+            status_code=200, is_successful=True, data=data, metadata=metadata
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal error: {e}")
+
+
+def get_all_scenario_types():
+    try:
+        types = scenario_repository.get_all_scenario_types()
+        return MessageResponse(
+            status_code=200, is_successful=True, data=types
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
