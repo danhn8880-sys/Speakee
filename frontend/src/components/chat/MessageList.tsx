@@ -1,15 +1,18 @@
 import { Message } from '@/pages/ScenarioPage';
 import { UserCircleIcon } from '@heroicons/react/24/solid';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import Logo from "@/assets/logo.png"
+import { useAudioPlayer } from '@/context/AudioPlayerContext';
 
 // Clickable bubble with smooth CSS animation progress bar (like YouTube)
 function AudioBubble({
+  id,
   children,
   audioUrl,
   isAi,
   className
 }: {
+  id: string;
   children: React.ReactNode;
   audioUrl?: string;
   isAi: boolean;
@@ -17,56 +20,51 @@ function AudioBubble({
 }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const progressRef = useRef<HTMLDivElement>(null);
+  const durationRef = useRef<number>(0);
+  const { playAudio, getCurrentPlayingId } = useAudioPlayer();
 
-  const handleClick = () => {
+  // Lấy duration từ audio URL
+  useEffect(() => {
     if (!audioUrl) return;
 
-    if (!audioRef.current) {
-      audioRef.current = new Audio(audioUrl);
-
-      // Get duration when metadata loads
-      audioRef.current.onloadedmetadata = () => {
-        if (audioRef.current) {
-          setDuration(audioRef.current.duration);
-        }
-      };
-
-      audioRef.current.onended = () => {
-        setIsPlaying(false);
-      };
-
-      audioRef.current.onerror = () => {
-        setIsPlaying(false);
-      };
-    }
-
-    if (isPlaying) {
-      // Stop and reset
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-      setIsPlaying(false);
-    } else {
-      // Play
-      audioRef.current.play().then(() => {
-        setIsPlaying(true);
-      }).catch((error) => {
-        console.error('Audio play error:', error);
-        setIsPlaying(false);
-      });
-    }
-  };
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
+    const audio = new Audio(audioUrl);
+    audio.onloadedmetadata = () => {
+      setDuration(audio.duration);
+      durationRef.current = audio.duration;
     };
-  }, []);
+
+    return () => {
+      audio.onloadedmetadata = null;
+    };
+  }, [audioUrl]);
+
+  // Cập nhật isPlaying state dựa trên currentPlayingId
+  // Sử dụng interval để theo dõi vì getCurrentPlayingId là ref
+  useEffect(() => {
+    if (!audioUrl) return;
+
+    const checkPlayingStatus = () => {
+      const currentId = getCurrentPlayingId();
+      setIsPlaying(currentId === id);
+    };
+
+    // Check immediately
+    checkPlayingStatus();
+
+    // Poll every 100ms to catch state changes
+    const interval = setInterval(checkPlayingStatus, 100);
+
+    return () => clearInterval(interval);
+  }, [id, audioUrl, getCurrentPlayingId]);
+
+  const handleClick = useCallback(() => {
+    if (!audioUrl) return;
+
+    // playAudio sẽ tự động stop audio cũ và toggle nếu click vào audio đang phát
+    playAudio(id, audioUrl, () => {
+      setIsPlaying(false);
+    });
+  }, [id, audioUrl, playAudio]);
 
   const canPlay = !!audioUrl;
 
@@ -77,7 +75,6 @@ function AudioBubble({
     >
       {/* CSS Animation Progress Bar - 60fps smooth like YouTube */}
       <div
-        ref={progressRef}
         className={`absolute top-0 left-0 h-full ${isAi
           ? 'bg-gradient-to-r from-pink-300/40 to-orange-300/40'
           : 'bg-white/25'
@@ -123,6 +120,7 @@ function MessageBubble({ msg }: { msg: Message }) {
         <div className="flex items-end justify-start gap-1">
           <img src={Logo} alt="AI" className="z-10 w-6 h-6 translate-y-2 rounded-full shadow-sm" />
           <AudioBubble
+            id={msg.id}
             audioUrl={msg.status === 'sent' ? msg.audioUrl : undefined}
             isAi={true}
             className="max-w-[220px] sm:max-w-sm md:max-w-md p-3 rounded-xl bg-gray-100 text-gray-800 hover:bg-gray-200/80 transition-colors"
@@ -169,6 +167,7 @@ function MessageBubble({ msg }: { msg: Message }) {
     return (
       <div className="flex items-end justify-end">
         <AudioBubble
+          id={msg.id}
           audioUrl={msg.audioUrl}
           isAi={false}
           className="max-w-[220px] sm:max-w-sm md:max-w-md p-3 rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 md:from-pink-400 md:via-orange-400 md:to-yellow-400 text-white shadow-md hover:brightness-105 transition-all"
