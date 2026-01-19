@@ -4,6 +4,7 @@ import './App.css';
 import { Toaster, toast } from 'react-hot-toast';
 import PWAInstallPrompt from '@/components/PWAInstallPrompt';
 import { QueryProvider } from '@/providers/QueryProvider';
+import { AudioPlayerProvider } from '@/context/AudioPlayerContext';
 import { useEffect } from 'react';
 
 function App() {
@@ -38,23 +39,25 @@ function App() {
 
   return (
     <QueryProvider>
-      <div className="min-h-screen bg-transparent">
-        <PWAInstallPrompt />
-        <AppRouter />
-        <Toaster
-          position="bottom-center"
-          reverseOrder={false}
-          containerStyle={{
-            bottom: '4.5rem',
-          }}
-          toastOptions={{
-            style: {
-              background: '#333',
-              color: '#fff',
-            },
-          }}
-        />
-      </div>
+      <AudioPlayerProvider>
+        <div className="min-h-screen bg-transparent">
+          <PWAInstallPrompt />
+          <AppRouter />
+          <Toaster
+            position="bottom-center"
+            reverseOrder={false}
+            containerStyle={{
+              bottom: '4.5rem',
+            }}
+            toastOptions={{
+              style: {
+                background: '#333',
+                color: '#fff',
+              },
+            }}
+          />
+        </div>
+      </AudioPlayerProvider>
     </QueryProvider>
   );
 

@@ -22,6 +22,7 @@ import { useInitSession, useResumeSession, useCreateSession } from "@/hooks/useS
 import { useWebSocket } from "@/hooks/useWebSocket";
 import LoadingScreen from "@/components/LoadingScreen";
 import { SessionResumeInfo } from "@/services/sessionService";
+import { useAudioPlayer } from "@/context/AudioPlayerContext";
 
 export interface Message {
     id: string;
@@ -141,6 +142,9 @@ export default function ScenarioPage() {
         autoConnect: false, // Manual connect after session is created
     });
 
+    // Audio player for stopping all audio on session end
+    const { stopAllAudio } = useAudioPlayer();
+
     // Auto-connect WebSocket when session is ready
     useEffect(() => {
         if (sessionId && !sessionError) {
@@ -255,6 +259,9 @@ export default function ScenarioPage() {
         .slice(-1)[0]?.suggestion;
 
     const handleFinishSession = () => {
+        // Stop all playing audio first
+        stopAllAudio();
+
         // Stop recording/connection if active
         if (isRecording) {
             stopRecording();
