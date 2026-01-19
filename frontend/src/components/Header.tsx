@@ -49,9 +49,9 @@ export default function Header({ toggleSidebar, toggleMobileMenu }: HeaderProps)
           <Bars3Icon className="h-6 w-6" />
         </button>
 
-        <span className="text-2xl font-bold text-gray-900">
+        <Link to="/" className="text-2xl font-bold text-gray-900 hover:text-primary-600 transition-colors">
           Speakee
-        </span>
+        </Link>
       </div>
 
       {/* CỤM 2: THANH TÌM KIẾM (Desktop) */}
