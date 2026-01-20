@@ -175,6 +175,14 @@ export default function ScenarioPage() {
         }
     }, [connectionState, isReadyToStart, messages.length]);
 
+    // Tự động Bắt đầu cho các session được resume (đã có lịch sử chat)
+    useEffect(() => {
+        if (connectionState === 'connected' && !isConversationStarting && messages.length > 0) {
+            console.log('[ScenarioPage] Resumed session with history, auto-starting conversation UI');
+            setIsConversationStarting(true);
+        }
+    }, [connectionState, isConversationStarting, messages.length]);
+
     // Handler khi bấm nút "Bắt đầu"
     const handleStartConversation = async () => {
         // Prevent double-click/double-call
@@ -209,7 +217,8 @@ export default function ScenarioPage() {
     // AI is "typing" if last message is from AI and status is "processing"
     const isAiTyping = messages.length > 0 &&
         messages[messages.length - 1]?.sender === 'ai' &&
-        messages[messages.length - 1]?.status === 'processing';
+        (messages[messages.length - 1]?.status === 'processing' ||
+            messages[messages.length - 1]?.status === 'streaming');
 
     // Conversation has started (user clicked "Bắt đầu")
     const conversationStarted = isConversationStarting;

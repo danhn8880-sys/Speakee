@@ -48,8 +48,10 @@ def init_session(scenario_id: int, auth_id: int) -> SessionInitResponse:
         if not scenario_repository.get_scenario(scenario_id):
             raise HTTPException(status_code=404, detail="Scenario not found")
 
-        # Get recent active session
-        last_session = session_repository.get_recent_active_session(user_id)
+        # Get recent active session for this specific scenario
+        last_session = session_repository.get_recent_active_session(
+            user_id, scenario_id
+        )
         logger.info(f"🔍 Resume check: user_id={user_id}, last_session={last_session}")
 
         if last_session:

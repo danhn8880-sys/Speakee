@@ -53,11 +53,15 @@ def get_session_by_sentence(id: int):
     return db.session.query(Session).filter(Session.id == id).one_or_none()
 
 
-def get_recent_active_session(user_id: int):
-    """Get the most recent session for a user (by end_time, excluding old sessions without end_time)"""
+def get_recent_active_session(user_id: int, scenario_id: int):
+    """Get the most recent session for a user and scenario (by end_time, excluding old sessions without end_time)"""
     return (
         db.session.query(Session)
-        .filter(Session.user_id == user_id, Session.end_time != None)
+        .filter(
+            Session.user_id == user_id,
+            Session.scenario_id == scenario_id,
+            Session.end_time != None,
+        )
         .order_by(desc(Session.end_time))
         .first()
     )
