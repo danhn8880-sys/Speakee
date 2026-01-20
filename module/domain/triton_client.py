@@ -4,14 +4,13 @@ Pure gRPC implementation for Triton Inference Server
 Provides STT, TTS, and Pronunciation Assessment services
 """
 
-from settings import settings
 import asyncio
 import io
 import os
 import subprocess
 import tempfile
 from dataclasses import dataclass
-from typing import List, Dict, Any, Optional
+from typing import Any, Dict, List, Optional
 
 import librosa
 import numpy as np
@@ -27,7 +26,7 @@ from module.domain.helper.pronunciation_helpers import (
     format_errors_and_score,
 )
 from module.domain.helper.transcript_to_ipa import get_ipa_from_llm
-
+from settings import settings
 
 # ============= Response Dataclass =============
 
@@ -39,9 +38,8 @@ class PronunciationAssessmentResult:
     success: bool
     status: str
     message: str
-    errors: dict
     overall_score: float
-    audio_urls: dict
+    words: List[Dict[str, Any]] = None  # List of word feedback with IPA
 
 
 # ============= TritonClient Class =============
@@ -430,20 +428,48 @@ class TritonClient:
                 raise ValueError("LLM failed to generate IPA")
 
             # Build reference phoneme list and word map
+            # Build reference phoneme list and word locations
             ref_list_ipa = []
-            word_map = {}
+            word_locations = []
             current_idx = 0
 
-            for word, phonemes in ipa_data_from_llm.items():
-                indices = []
-                for p in phonemes:
-                    ref_list_ipa.append(p)
-                    indices.append(current_idx)
-                    current_idx += 1
-                word_map[word.upper()] = indices
+            # Split stt_text into words to maintain order (handling punctuation)
+            import re
 
-            logger.info(f"✓ Reference IPA: {ref_list_ipa}")
-            logger.info(f"✓ Word map: {word_map}")
+            words_in_text = re.findall(r"\b[\w']+\b", stt_text)
+
+            for word in words_in_text:
+                word_upper = word.upper()
+                phonemes = ipa_data_from_llm.get(word_upper, [])
+
+                # Fallback if LLM missed a word (rare but possible) or case mismatch
+                if not phonemes:
+                    # Try to find case-insensitive match from keys
+                    for k, v in ipa_data_from_llm.items():
+                        if k.upper() == word_upper:
+                            phonemes = v
+                            break
+
+                # Still add word even if no phonemes (LLM missed it)
+                # Mark it with empty phonemes so it appears in transcript
+                start_idx = current_idx
+                if phonemes:
+                    for p in phonemes:
+                        ref_list_ipa.append(p)
+                        current_idx += 1
+                end_idx = current_idx
+
+                word_locations.append(
+                    {
+                        "word": word,
+                        "start_index": start_idx,
+                        "end_index": end_idx,
+                        "phonemes": phonemes,  # May be empty if LLM missed
+                    }
+                )
+
+            logger.info(f"✓ Reference IPA length: {len(ref_list_ipa)}")
+            logger.info(f"✓ Word locations count: {len(word_locations)}")
 
             # STEP 3: Alignment
             logger.info("STEP 3: Align phonemes (local)")
@@ -452,7 +478,8 @@ class TritonClient:
 
             # STEP 4: Scoring & Formatting
             logger.info("STEP 4: Calculate score and format errors")
-            result = format_errors_and_score(errors, word_map, ref_list_ipa)
+            # PASS word_locations instead of word_map
+            result = format_errors_and_score(errors, word_locations, ref_list_ipa)
 
             logger.info(
                 f"✓ Assessment complete: {result['status']}, score={result['overall_score']}"
@@ -462,72 +489,89 @@ class TritonClient:
             logger.info("STEP 5: Generate TTS audio for mispronounced words")
             audio_urls = {}
 
-            if errors:
-                mispronounced_words = extract_mispronounced_words(errors, word_map)
+            # Use new 'words' list from result to find errors
+            words_feedback = result.get("words", [])
 
-                if mispronounced_words:
-                    logger.info(f"Mispronounced: {', '.join(mispronounced_words)}")
+            mispronounced_words = []
+            for w in words_feedback:
+                if w["is_error"]:
+                    mispronounced_words.append(w["word"])
 
-                    minio_client = MinioClient.get_instance()
-                    temp_audio_dir = tempfile.mkdtemp(prefix="pronunciation_")
+            # De-duplicate for TTS generation to save resources
+            unique_mispronounced_words = list(set(mispronounced_words))
 
-                    for word in mispronounced_words:
-                        word_lower = word.lower()
-                        temp_audio_path = os.path.join(
-                            temp_audio_dir, f"{word_lower}.wav"
-                        )
-                        # Object name với folder prefix đã bao gồm từ settings
-                        minio_object_name = f"{settings.MINIO_AUDIO_FOLDER}/pronunciation/{word_lower}.wav"
+            if unique_mispronounced_words:
+                logger.info(
+                    f"Mispronounced unique words: {', '.join(unique_mispronounced_words)}"
+                )
 
-                        # Check if already exists in MinIO
-                        if minio_client.audio_exists(minio_object_name):
-                            logger.info(f"✓ Audio exists in MinIO: {minio_object_name}")
+                minio_client = MinioClient.get_instance()
+                temp_audio_dir = tempfile.mkdtemp(prefix="pronunciation_")
+
+                for word in unique_mispronounced_words:
+                    word_lower = word.lower()
+
+                    # Skip if empty or trivial
+                    if not word_lower:
+                        continue
+
+                    temp_audio_path = os.path.join(temp_audio_dir, f"{word_lower}.wav")
+                    # Object name với folder prefix đã bao gồm từ settings
+                    minio_object_name = (
+                        f"{settings.MINIO_AUDIO_FOLDER}/pronunciation/{word_lower}.wav"
+                    )
+
+                    # Check if already exists in MinIO
+                    if minio_client.audio_exists(minio_object_name):
+                        logger.info(f"✓ Audio exists in MinIO: {minio_object_name}")
+                        audio_url = minio_client.get_public_audio_url(minio_object_name)
+                        audio_urls[word] = audio_url
+                    else:
+                        # Generate TTS audio
+                        try:
+                            audio_bytes = await self.get_speech_from_word(word)
+
+                            # Save temp file
+                            with open(temp_audio_path, "wb") as f:
+                                f.write(audio_bytes)
+
+                            logger.info(f"✓ TTS audio created: {word}")
+
+                            # Upload to MinIO (use object name without prefix, upload_audio will add it)
+                            full_object_name = minio_client.upload_audio(
+                                file_data=audio_bytes,
+                                object_name=f"pronunciation/{word_lower}.wav",
+                                content_type="audio/wav",
+                            )
+
+                            # Get public URL using full object name returned from upload
                             audio_url = minio_client.get_public_audio_url(
-                                minio_object_name
+                                full_object_name
                             )
                             audio_urls[word] = audio_url
-                        else:
-                            # Generate TTS audio
-                            try:
-                                audio_bytes = await self.get_speech_from_word(word)
+                            logger.info(f"✓ Uploaded to MinIO: {full_object_name}")
 
-                                # Save temp file
-                                with open(temp_audio_path, "wb") as f:
-                                    f.write(audio_bytes)
+                        except Exception as e:
+                            logger.error(f"❌ Failed TTS/upload for {word}: {e}")
 
-                                logger.info(f"✓ TTS audio created: {word}")
+                # Clean up temp directory
+                import shutil
 
-                                # Upload to MinIO (use object name without prefix, upload_audio will add it)
-                                full_object_name = minio_client.upload_audio(
-                                    file_data=audio_bytes,
-                                    object_name=f"pronunciation/{word_lower}.wav",
-                                    content_type="audio/wav",
-                                )
-
-                                # Get public URL using full object name returned from upload
-                                audio_url = minio_client.get_public_audio_url(
-                                    full_object_name
-                                )
-                                audio_urls[word] = audio_url
-                                logger.info(f"✓ Uploaded to MinIO: {full_object_name}")
-
-                            except Exception as e:
-                                logger.error(f"❌ Failed TTS/upload for {word}: {e}")
-
-                    # Clean up temp directory
-                    import shutil
-
-                    shutil.rmtree(temp_audio_dir, ignore_errors=True)
+                shutil.rmtree(temp_audio_dir, ignore_errors=True)
             else:
                 logger.info("No pronunciation errors, skipping TTS")
+
+            # Map audio URLs back to words_feedback
+            for w in words_feedback:
+                if w["word"] in audio_urls:
+                    w["audio_url"] = audio_urls[w["word"]]
 
             return PronunciationAssessmentResult(
                 success=(result["status"] != "error"),
                 status=result["status"],
                 message=result["message"],
-                errors=result.get("errors", {}),
                 overall_score=result.get("overall_score", 0.0),
-                audio_urls=audio_urls,
+                words=words_feedback,
             )
 
         except Exception as e:
@@ -536,9 +580,8 @@ class TritonClient:
                 success=False,
                 status="error",
                 message=f"Error: {str(e)}",
-                errors={"system": str(e)},
                 overall_score=0.0,
-                audio_urls={},
+                words=[],
             )
 
 

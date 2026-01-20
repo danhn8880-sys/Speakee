@@ -58,6 +58,17 @@ export default function ScenarioPage() {
 
     const isPending = isInitPending || isResumePending || isCreatePending;
 
+    // Helper to convert history from API to Message objects
+    const convertHistoryToMessages = (history: any[]): Message[] => {
+        return history.map((item, index) => ({
+            id: `history-${index}-${Date.now()}`,
+            text: item.content,
+            sender: item.role === 'ai' ? 'ai' : 'user',
+            status: 'sent',
+            audioUrl: item.audio_url || undefined,
+        }));
+    };
+
     // Initialize session with resume flow
     useEffect(() => {
         console.log("init session with resume flow");
@@ -76,13 +87,12 @@ export default function ScenarioPage() {
                     // Show modal to ask user if they want to resume
                     setResumeInfo(response.resume_info);
                     setShowResumeModal(true);
-                } else if (response.status === 'new' && response.session_id) {
-                    // New session created
+                } else if ((response.status === 'new' || response.status === 'resumed') && response.session_id) {
+                    // Session created or resumed (history included if resumed)
                     setSessionId(response.session_id);
-                    setSessionError(null);
-                } else if (response.status === 'resumed' && response.session_id) {
-                    // Session resumed
-                    setSessionId(response.session_id);
+                    if (response.history) {
+                        setMessages(convertHistoryToMessages(response.history));
+                    }
                     setSessionError(null);
                 }
             } catch (error) {
@@ -99,6 +109,9 @@ export default function ScenarioPage() {
             const response = await resumeSession(resumeInfo.session_id);
             if (response.session_id) {
                 setSessionId(response.session_id);
+                if (response.history) {
+                    setMessages(convertHistoryToMessages(response.history));
+                }
                 setShowResumeModal(false);
                 setSessionError(null);
             }
@@ -136,6 +149,7 @@ export default function ScenarioPage() {
         connect,
         disconnect,
         startConversation,
+        setMessages,
     } = useWebSocket({
         sessionId,
         scenarioId,

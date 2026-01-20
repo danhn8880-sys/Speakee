@@ -41,7 +41,7 @@ class SessionCacheData(BaseModel):
     Session state được cache trong Redis
 
     Dùng để:
-    - Track last_active cho session resume flow
+    - Track end_time cho session resume flow
     - Track WebSocket connection status
     - Track conversation started state
     """
@@ -50,7 +50,7 @@ class SessionCacheData(BaseModel):
     scenario_id: Optional[int] = None
     user_id: Optional[int] = None
     websocket_connected: bool = False
-    last_active: datetime
+    end_time: datetime
     conversation_started: bool = False
 
     class Config:

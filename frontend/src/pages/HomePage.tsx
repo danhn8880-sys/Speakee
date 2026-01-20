@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import FilterChips from '../components/FilterChips';
 import ScenarioCard from '../components/ScenarioCard';
 import { ArchiveBoxXMarkIcon } from '@heroicons/react/24/outline';
@@ -15,6 +15,17 @@ const categories = ['Tất cả', 'Grab Support', 'Interviewer', 'Staff - Boss',
 export default function HomePage() {
   const [activeCategory, setActiveCategory] = useState<string>('Tất cả');
   const [viewingScenario, setViewingScenario] = useState<Scenario | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+
+  // Debounce search query
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const {
     data,
@@ -23,8 +34,12 @@ export default function HomePage() {
     hasNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: ['scenarios', 'bySystem'],
-    queryFn: ({ pageParam = 1 }) => scenarioApi.getBySystem({ page: pageParam, limit: 12 }),
+    queryKey: ['scenarios', 'bySystem', debouncedSearch],
+    queryFn: ({ pageParam = 1 }) => scenarioApi.getBySystem({
+      page: pageParam,
+      limit: 12,
+      search: debouncedSearch || undefined
+    }),
     getNextPageParam: (lastPage, allPages) => {
       // Check if there are more items
       const loadedCount = allPages.reduce(
@@ -41,7 +56,7 @@ export default function HomePage() {
   // Flatten all pages into single array
   const scenarios: Scenario[] = useMemo(() => {
     if (!data?.pages) return [];
-    return data.pages.flatMap(page => 
+    return data.pages.flatMap(page =>
       page?.is_successful && Array.isArray(page.data) ? page.data : []
     );
   }, [data]);
@@ -64,6 +79,17 @@ export default function HomePage() {
 
   return (
     <div className="relative w-full">
+      {/* Search Bar */}
+      <div className="mb-4 -mt-2">
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Tìm kiếm kịch bản..."
+          className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent transition-all"
+        />
+      </div>
+
       <div className="-mt-2">
         <FilterChips
           categories={categories}
@@ -81,14 +107,14 @@ export default function HomePage() {
         <>
           <div className="grid items-stretch w-full grid-cols-2 -mt-3 md:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-7">
             {filteredScenarios.map((scenario) => (
-              <ScenarioCard 
-                key={scenario.id} 
+              <ScenarioCard
+                key={scenario.id}
                 scenario={scenario}
-                onViewDetails={() => setViewingScenario(scenario)} 
+                onViewDetails={() => setViewingScenario(scenario)}
               />
             ))}
           </div>
-          
+
           <InfiniteScrollSentinel
             sentinelRef={sentinelRef}
             isLoading={isFetchingNextPage}
@@ -111,7 +137,7 @@ export default function HomePage() {
           </p>
         </div>
       )}
-      
+
       {viewingScenario && (
         <ScenarioModal
           scenario={viewingScenario}

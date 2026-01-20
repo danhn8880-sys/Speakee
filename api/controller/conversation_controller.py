@@ -12,8 +12,11 @@ from fastapi_sqlalchemy import db
 
 from api.controller.message_type import MessageType
 from api.conversation import ConversationConfig, ConversationHandler
-from module.database.postgre.repository import (scenario_repository,
-                                                session_repository)
+from module.database.postgre.repository import (
+    scenario_repository,
+    sentence_repository,
+    session_repository,
+)
 from module.database.redis_client import redis_client
 from module.utils.log import Logger
 
@@ -88,46 +91,64 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
     Logger.info(f"WebSocket conversation connection accepted for session {session_id}")
 
     try:
-        # Lấy cả scenario và session trong 1 query để tránh 2 lần query DB
-        scenario_data, db_session = (
-            scenario_repository.get_scenario_and_session_by_session_id(session_id)
-        )
-
-        if not scenario_data:
-            await websocket.send_json(
-                {
-                    "type": "error",
-                    "error": f"Scenario not found for session {session_id}",
-                }
+        with db():
+            # Lấy cả scenario và session trong 1 query để tránh 2 lần query DB
+            scenario_data, db_session = (
+                scenario_repository.get_scenario_and_session_by_session_id(session_id)
             )
-            return
 
-        if not db_session:
-            await websocket.send_json(
-                {"type": "error", "error": f"Session {session_id} not found"}
+            if not scenario_data:
+                await websocket.send_json(
+                    {
+                        "type": "error",
+                        "error": f"Scenario not found for session {session_id}",
+                    }
+                )
+                return
+
+            # Prepare initial chat history if session already has messages
+            initial_history = []
+            sentences = sentence_repository.get_sentences_by_session(session_id)
+            if sentences:
+                for sentence in sentences:
+                    # User content
+                    if sentence.user_content and isinstance(
+                        sentence.user_content, dict
+                    ):
+                        initial_history.append(
+                            {
+                                "role": "user",
+                                "content": sentence.user_content.get("content", ""),
+                            }
+                        )
+                    # AI content (list of messages)
+                    if sentence.ai_content and isinstance(sentence.ai_content, list):
+                        for msg in sentence.ai_content:
+                            if isinstance(msg, dict):
+                                initial_history.append(
+                                    {"role": "ai", "content": msg.get("content", "")}
+                                )
+
+            # Tạo ConversationHandler
+            config = ConversationConfig()
+            ws_handler = WebSocketConversationHandler(websocket)
+            conversation_handler = ConversationHandler(
+                config,
+                session_id=session_id,
+                initial_chat_history=initial_history,
+                scenario_data=scenario_data,
+                websocket_handler=ws_handler,
             )
-            return
 
-        # Tạo ConversationHandler
-        config = ConversationConfig()
-        ws_handler = WebSocketConversationHandler(websocket)
-        conversation_handler = ConversationHandler(
-            config,
-            session_id=session_id,
-            initial_chat_history=[],
-            scenario_data=scenario_data,
-            websocket_handler=ws_handler,
-        )
+            # Store handlers (in-memory)
+            active_conversations[session_id_str] = conversation_handler
 
-        # Store handlers (in-memory)
-        active_conversations[session_id_str] = conversation_handler
-
-        await redis_client.set_session_active(
-            session_id=session_id,
-            scenario_id=scenario_data.id if scenario_data else None,
-            user_id=db_session.user_id if db_session else None,
-            websocket_connected=True,
-        )
+            await redis_client.set_session_active(
+                session_id=session_id,
+                scenario_id=scenario_data.id if scenario_data else None,
+                user_id=db_session.user_id if db_session else None,
+                websocket_connected=True,
+            )
 
         # Send connected message
         await websocket.send_json(
@@ -175,11 +196,15 @@ async def websocket_conversation(websocket: WebSocket, session_id: int):
                         # Mark conversation as started (in Redis)
                         await redis_client.set_conversation_started(session_id, True)
 
-                        # Generate và gửi opening message
+                        # Generate và gửi opening message (chỉ nếu chưa có history)
                         Logger.info("Starting conversation...")
                         try:
-
-                            await conversation_handler.generate_and_send_opening_message()
+                            if not conversation_handler.conversation_history:
+                                await conversation_handler.generate_and_send_opening_message()
+                            else:
+                                Logger.info(
+                                    f"Session {session_id_str} has history, skipping opening message"
+                                )
 
                             # Send acknowledgment
                             await websocket.send_json(

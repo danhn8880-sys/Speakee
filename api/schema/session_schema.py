@@ -13,7 +13,6 @@ class SessionResponse(BaseModel):
     scenario_id: int
     start_time: Optional[datetime]
     end_time: Optional[datetime]
-    last_active: Optional[datetime] = None
 
 
 class SessionRequest(BaseModel):
@@ -27,7 +26,7 @@ class SessionResumeInfo(BaseModel):
 
     session_id: int
     scenario_id: int
-    last_active: datetime
+    end_time: datetime
     can_resume: bool
 
 
@@ -109,7 +108,6 @@ class SessionWithDetailsResponse(BaseModel):
     scenario_id: int
     start_time: Optional[datetime]
     end_time: Optional[datetime]
-    last_active: Optional[datetime] = None
 
     # Scenario details
     scenario: Optional[ScenarioInfo] = None
