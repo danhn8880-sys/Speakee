@@ -28,18 +28,18 @@ RUN . /app/.venv/bin/activate && \
         torchaudio~=2.6.0 \
         --index-url https://download.pytorch.org/whl/cu124
 
-# Copy chatterbox source (changes more often)
-COPY tts/chatterbox /tmp/chatterbox
+# Copy chatterbox source from model_repository (consolidated location)
+COPY model_repository/tts_chatterbox/chatterbox_src /tmp/chatterbox
 
-# Install remaining dependencies
+# Install remaining dependencies (librosa comes from chatterbox-tts)
 RUN . /app/.venv/bin/activate && \
     uv pip install --no-cache \
         /tmp/chatterbox \
         transformers~=4.46.3 \
-        librosa~=0.10.1 \
         soundfile~=0.12.1 \
         g2p-en~=2.1.0 \
-        phonemizer~=3.2.1
+        phonemizer~=3.2.1 \
+        loguru~=0.7.0
 
 # ============================================
 # Stage 2: Slim Runtime
