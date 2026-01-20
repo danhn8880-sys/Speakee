@@ -99,7 +99,7 @@ audio/
 to.wav
 
 # Build artifacts
-*.pyc
+*.pycx
 *.pyo
 .pytest_cache/
 .mypy_cache/
