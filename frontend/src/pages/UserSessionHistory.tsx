@@ -73,7 +73,7 @@ function ActivityCard({ item }: { item: ActivityItem }) {
                                     <circle cx="12" cy="12" r="6" stroke="currentColor" strokeWidth="1.5" fill="none" />
                                     <circle cx="12" cy="12" r="2" fill="currentColor" />
                                 </svg>
-                                <span>{item.score} / 100</span>
+                                <span>{item.score} / 10</span>
                             </div>
                         )}
                         <div className="mt-2">
@@ -154,9 +154,9 @@ export default function HistoryPage() {
             // Calculate score color based on overall_score
             let scoreColor = 'text-gray-500';
             if (session.overall_score !== null && session.overall_score !== undefined) {
-                if (session.overall_score >= 80) {
+                if (session.overall_score >= 8) {
                     scoreColor = 'text-green-600';
-                } else if (session.overall_score >= 60) {
+                } else if (session.overall_score >= 6) {
                     scoreColor = 'text-orange-500';
                 } else {
                     scoreColor = 'text-red-600';
