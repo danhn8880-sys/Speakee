@@ -1,6 +1,7 @@
 import numpy as np
 import triton_python_backend_utils as pb_utils
 import torch
+import os
 from transformers import WhisperForConditionalGeneration, WhisperTokenizer
 
 
@@ -9,10 +10,22 @@ class TritonPythonModel:
         """Initialize Whisper model and tokenizer"""
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         
-        model_name = "openai/whisper-base.en"
+        model_name = os.getenv("WHISPER_MODEL_ID", "")
         print(f"Loading Whisper model: {model_name}")
         
-        self.model = WhisperForConditionalGeneration.from_pretrained(model_name).to(self.device)
+        self.model = WhisperForConditionalGeneration.from_pretrained(
+            model_name, 
+            torch_dtype=torch.float16 if self.device == "cuda" else torch.float32,
+            use_safetensors=True
+        ).to(self.device)
+        
+        # Optimization: Use BetterTransformer if available (PyTorch 2.0+)
+        try:
+            self.model = self.model.to_bettertransformer()
+            print("Optimized Whisper model with BetterTransformer")
+        except:
+            pass
+
         self.tokenizer = WhisperTokenizer.from_pretrained(model_name)
         
         print(f"Whisper model loaded on {self.device}")
@@ -28,8 +41,8 @@ class TritonPythonModel:
                 input_tensor = pb_utils.get_input_tensor_by_name(request, "input_features")
                 input_features = input_tensor.as_numpy()
                 
-                # Convert to torch tensor
-                input_features_torch = torch.from_numpy(input_features).to(self.device)
+                # Convert to torch tensor and cast to model's dtype (e.g., float16)
+                input_features_torch = torch.from_numpy(input_features).to(self.device, dtype=self.model.dtype)
                 
                 # Generate token IDs
                 with torch.no_grad():
