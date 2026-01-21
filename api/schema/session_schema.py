@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, date
 from typing import Optional, List
 
 from pydantic import BaseModel
@@ -145,3 +145,83 @@ class StreakResponse(BaseModel):
     month: int
     year: int
     streak_count: int
+
+
+class SessionSimpleStatsResponse(BaseModel):
+    id: int
+    start_time: Optional[datetime]
+    duration: float
+    completed_tasks_count: int
+    scenario_name: Optional[str] = None
+    total_tasks_count: int = 0
+
+
+class DailySummaryResponse(BaseModel):
+    date: date
+    total_tasks_count: int
+    total_duration_minutes: float
+    sessions: List[SessionSimpleStatsResponse]
+
+
+class DailyTaskCount(BaseModel):
+    date: date
+    day_name: str
+    task_count: int
+
+
+class WeeklyTaskCountResponse(BaseModel):
+    week_start: date
+    week_end: date
+    daily_counts: List[DailyTaskCount]
+    total_tasks_week: int
+
+
+class DailyScore(BaseModel):
+    date: date
+    day_name: str
+    fluency: float = 0.0
+    vocabulary: float = 0.0
+    pronunciation: float = 0.0
+    accuracy: float = 0.0
+    development: float = 0.0
+    overall: float = 0.0
+    session_count: int = 0
+
+
+class WeeklyScoreResponse(BaseModel):
+    week_start: date
+    week_end: date
+    daily_scores: List[DailyScore]
+    average_overall_week: float
+
+
+class DailyTaskStat(BaseModel):
+    date: date
+    completed_tasks_count: int
+
+
+class MonthlySummaryResponse(BaseModel):
+    daily_stats: List[DailyTaskStat]
+    total_duration_hours: float
+    average_monthly_score: float
+
+
+class DailyWeeklyStats(BaseModel):
+    date: date
+    day_name: str
+    task_count: int
+    fluency: float = 0.0
+    vocabulary: float = 0.0
+    pronunciation: float = 0.0
+    accuracy: float = 0.0
+    development: float = 0.0
+    overall: float = 0.0
+    session_count: int = 0
+
+
+class WeeklySummaryResponse(BaseModel):
+    week_start: date
+    week_end: date
+    daily_stats: List[DailyWeeklyStats]
+    total_tasks_week: int
+    average_overall_week: float
