@@ -67,6 +67,95 @@ def get_monthly_streaks(auth_id: int, month: int, year: int) -> StreakResponse:
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
 
+
+def get_completed_tasks_count(auth_id: int, target_date: date) -> MessageResponse:
+    user_id = _get_user_id(auth_id)
+    if not user_id:
+        return user_id
+
+    start_of_day = datetime.combine(target_date, time.min)
+    end_of_day = datetime.combine(target_date, time.max)
+
+    sessions = session_repository.get_sessions_by_time_range(
+        user_id, start_of_day, end_of_day
+    )
+
+    total_tasks = 0
+    for session in sessions:
+        tasks = session.completed_tasks or []
+        total_tasks += len(tasks)
+
+    return MessageResponse(
+        status_code=200,
+        is_successful=True,
+        data=CountTaskResponse(count=total_tasks),
+    )
+
+
+def get_total_duration(auth_id: int, target_date: date) -> MessageResponse:
+    user_id = _get_user_id(auth_id)
+    if not user_id:
+        return user_id
+
+    start_of_day = datetime.combine(target_date, time.min)
+    end_of_day = datetime.combine(target_date, time.max)
+
+    sessions = session_repository.get_sessions_by_time_range(
+        user_id, start_of_day, end_of_day
+    )
+
+    total_duration = 0.0
+    for session in sessions:
+        if session.start_time:
+            total_duration += _calculate_duration(session)
+
+    return MessageResponse(
+        status_code=200,
+        is_successful=True,
+        data=DurationSessionResponse(total_duration=round(total_duration, 2)),
+    )
+
+
+def get_sessions_list_by_date(auth_id: int, target_date: date) -> MessageResponse:
+    user_id = _get_user_id(auth_id)
+    if not user_id:
+        return user_id
+
+    start_of_day = datetime.combine(target_date, time.min)
+    end_of_day = datetime.combine(target_date, time.max)
+
+    sessions = session_repository.get_sessions_by_time_range(
+        user_id, start_of_day, end_of_day
+    )
+
+    session_list = []
+    for session in sessions:
+        if not session.start_time:
+            continue
+        
+        duration = _calculate_duration(session)
+        tasks = session.completed_tasks or []
+        
+        scenario_name = session.scenario.title if session.scenario else "Unknown"
+        scenario_tasks = session.scenario.expected_result if session.scenario and session.scenario.expected_result else []
+        
+        session_list.append(
+            SessionSimpleStatsResponse(
+                id=session.id,
+                start_time=session.start_time,
+                duration=duration,
+                completed_tasks_count=len(tasks),
+                scenario_name=scenario_name,
+                total_tasks_count=len(scenario_tasks),
+            )
+        )
+
+    return MessageResponse(
+        status_code=200,
+        is_successful=True,
+        data=DailySessionListResponse(sessions=session_list),
+    )
+
 def _get_week_time_range(target_date: date):
     start_of_week = target_date - timedelta(days=target_date.weekday())
     end_of_week = start_of_week + timedelta(days=6)
