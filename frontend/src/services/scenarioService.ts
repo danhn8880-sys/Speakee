@@ -19,6 +19,7 @@ export interface PaginatedResponse<T> {
 export interface PaginationParams {
   page?: number;
   limit?: number;
+  search?: string;
 }
 
 export const scenarioApi = {
@@ -59,8 +60,9 @@ export const scenarioApi = {
     
     const res = await axiosClient.get<ApiResponse<Scenario[]>>('/scenario/bysystem', {
       params: {
-        page: params?.page || 1,
+        offset: params?.page || 1,
         limit: params?.limit || 12,
+        search: params?.search || undefined,
       },
     });
     return res.data;

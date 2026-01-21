@@ -30,6 +30,7 @@ dependencies = [
     "scipy>=1.14.1",
     "jiwer>=3.1.0",
     "librosa>=0.10.0",
+    "llvmlite==0.45.1",  
     "pywebpush>=2.2.0",
     "loguru>=0.7.3",
     "rich>=14.2.0",

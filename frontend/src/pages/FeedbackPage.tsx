@@ -10,12 +10,19 @@ interface Message {
   audio_url: string;
 }
 
+interface WordPronunciation {
+  word: string;
+  index: number;
+  is_error: boolean;
+  ipa: string | null;
+  audio_url: string | null;
+}
+
 interface PronunciationFeedback {
   score: number;
   status: string;
   message: string;
-  errors: Record<string, string>;
-  audio_urls: Record<string, string>;
+  words?: WordPronunciation[];
 }
 
 interface FluencyFeedback {
@@ -172,6 +179,100 @@ function AudioBubble({
   );
 }
 
+// Interactive Transcript Component
+function InteractiveTranscript({ words, fallbackText }: { words?: WordPronunciation[], fallbackText: string }) {
+  const [playingWord, setPlayingWord] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const handleWordClick = (word: WordPronunciation, event: React.MouseEvent) => {
+    event.stopPropagation(); // Prevent toggling the sentence accordion
+
+    if (!word.audio_url) return;
+
+    if (playingWord === word.word && audioRef.current) {
+      audioRef.current.pause();
+      setPlayingWord(null);
+    } else {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      const audio = new Audio(word.audio_url);
+      audioRef.current = audio;
+      setPlayingWord(word.word);
+      audio.play().catch(console.error);
+      audio.onended = () => setPlayingWord(null);
+    }
+  };
+
+  if (!words || words.length === 0) {
+    return <span>{fallbackText}</span>;
+  }
+
+  // Count how many errors we've already highlighted
+  let highlightedErrorCount = 0;
+  const MAX_DISPLAY_ERRORS = 5;
+
+  return (
+    <span className="leading-relaxed">
+      {words.map((word, idx) => {
+        const isPlaying = playingWord === word.word;
+
+        // Only treat as error if it is an error AND we haven't reached the limit
+        const shouldHighlightAsError = word.is_error && highlightedErrorCount < MAX_DISPLAY_ERRORS;
+        if (shouldHighlightAsError) {
+          highlightedErrorCount++;
+        }
+
+        if (shouldHighlightAsError) {
+          // Error word: red underline, clickable, hoverable
+          return (
+            <span key={idx} className="group relative inline">
+              <span
+                className={`underline decoration-red-500 decoration-2 underline-offset-2 text-red-600 cursor-pointer transition-colors hover:text-red-700 hover:bg-red-50 px-0.5 rounded ${isPlaying ? 'bg-red-100' : ''}`}
+                onClick={(e) => handleWordClick(word, e)}
+              >
+                {word.word}
+              </span>
+
+              {/* Tooltip on Hover */}
+              <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 hidden group-hover:block z-50">
+                <span className="bg-gray-900 text-white text-xs rounded-lg py-1.5 px-2.5 shadow-xl whitespace-nowrap">
+                  <span className="font-bold text-yellow-400">/{word.ipa}/</span>
+                  {word.audio_url && (
+                    <span className="text-gray-400 ml-2 text-[10px]">click to listen</span>
+                  )}
+                  <span className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></span>
+                </span>
+              </span>
+              {idx < words.length - 1 && ' '}
+            </span>
+          );
+        } else {
+          // Correct word: plain text with IPA tooltip (if available)
+          return (
+            <span key={idx} className="group relative inline">
+              <span className="text-gray-800 hover:text-gray-600 cursor-default">
+                {word.word}
+              </span>
+
+              {/* Tooltip on Hover - IPA only (if available) */}
+              {word.ipa && (
+                <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 hidden group-hover:block z-50">
+                  <span className="bg-gray-900 text-white text-xs rounded-lg py-1.5 px-2.5 shadow-xl whitespace-nowrap">
+                    <span className="text-green-400">/{word.ipa}/</span>
+                    <span className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"></span>
+                  </span>
+                </span>
+              )}
+              {idx < words.length - 1 && ' '}
+            </span>
+          );
+        }
+      })}
+    </span>
+  );
+}
+
 export default function FeedbackPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -203,12 +304,12 @@ export default function FeedbackPage() {
         // Trigger animation
         setTimeout(() => {
           setAnimatedScores({
-            overall: Math.round(response.data.overall_score),
-            fluency: Math.round(response.data.fluency_score),
-            pronunciation: Math.round(response.data.pronunciation_score),
-            accuracy: Math.round(response.data.accuracy_score),
-            development: Math.round(response.data.development_score),
-            vocabulary: Math.round(response.data.vocabulary_score),
+            overall: response.data.overall_score,
+            fluency: response.data.fluency_score,
+            pronunciation: response.data.pronunciation_score,
+            accuracy: response.data.accuracy_score,
+            development: response.data.development_score,
+            vocabulary: response.data.vocabulary_score,
           });
         }, 100);
       } else {
@@ -232,14 +333,14 @@ export default function FeedbackPage() {
   };
 
   const getScoreColor = (score: number) => {
-    if (score >= 80) return 'text-green-500';
-    if (score >= 60) return 'text-yellow-500';
+    if (score >= 8) return 'text-green-500';
+    if (score >= 6) return 'text-yellow-500';
     return 'text-red-500';
   };
 
   const getScoreBg = (score: number) => {
-    if (score >= 80) return 'bg-green-500';
-    if (score >= 60) return 'bg-yellow-500';
+    if (score >= 8) return 'bg-green-500';
+    if (score >= 6) return 'bg-yellow-500';
     return 'bg-red-500';
   };
 
@@ -299,13 +400,13 @@ export default function FeedbackPage() {
               <div className={`text-6xl font-bold ${getScoreColor(data.overall_score)}`}>
                 {animatedScores.overall}
               </div>
-              <div className="mt-2 text-gray-400">/ 100</div>
+              <div className="mt-2 text-gray-400">/ 10</div>
             </div>
 
             {/* Right: Score Cards Stacked */}
             <div className="md:col-span-2 space-y-4">
               {[
-                { label: 'Fluency', score: data.fluency_score, animated: animatedScores.fluency, comment: data.fluency_comment },
+                // { label: 'Fluency', score: data.fluency_score, animated: animatedScores.fluency, comment: data.fluency_comment },
                 { label: 'Pronunciation', score: data.pronunciation_score, animated: animatedScores.pronunciation, comment: data.pronunciation_comment },
                 { label: 'Accuracy', score: data.accuracy_score, animated: animatedScores.accuracy, comment: data.accuracy_comment },
                 { label: 'Development', score: data.development_score, animated: animatedScores.development, comment: data.development_comment },
@@ -315,13 +416,13 @@ export default function FeedbackPage() {
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-medium text-gray-500">{item.label}</span>
                     <span className={`text-2xl font-bold ${getScoreColor(item.score)}`}>
-                      {item.animated}%
+                      {item.animated}
                     </span>
                   </div>
                   <div className="w-full h-2 mb-2 overflow-hidden bg-gray-200 rounded-full">
                     <div
                       className={`h-full rounded-full transition-all duration-1000 ${getScoreBg(item.score)}`}
-                      style={{ width: `${item.animated}%` }}
+                      style={{ width: `${item.animated * 10}%` }}
                     />
                   </div>
                   <div className="text-xs text-gray-500">{item.comment}</div>
@@ -352,27 +453,27 @@ export default function FeedbackPage() {
                         <div className="flex gap-4 mt-1 text-xs text-gray-500 flex-wrap">
                           {sentence.pronunciation_feedback && (
                             <span className={getScoreColor(sentence.pronunciation_feedback.score)}>
-                              Phát âm: {Math.round(sentence.pronunciation_feedback.score)}%
+                              Phát âm: {sentence.pronunciation_feedback.score}
                             </span>
                           )}
                           {sentence.accuracy_feedback && (
                             <span className={getScoreColor(sentence.accuracy_feedback.score)}>
-                              Ngữ pháp: {Math.round(sentence.accuracy_feedback.score)}%
+                              Ngữ pháp: {sentence.accuracy_feedback.score}
                             </span>
                           )}
-                          {sentence.fluency_feedback && (
+                          {/* {sentence.fluency_feedback && (
                             <span className={getScoreColor(sentence.fluency_feedback.score)}>
-                              Trôi chảy: {Math.round(sentence.fluency_feedback.score)}%
+                              Trôi chảy: {sentence.fluency_feedback.score}
                             </span>
-                          )}
+                          )} */}
                           {sentence.development_feedback && (
                             <span className={getScoreColor(sentence.development_feedback.score)}>
-                              Phát triển: {Math.round(sentence.development_feedback.score)}%
+                              Phát triển: {sentence.development_feedback.score}
                             </span>
                           )}
                           {sentence.vocabulary_feedback && (
                             <span className={getScoreColor(sentence.vocabulary_feedback.score)}>
-                              Từ vựng: {Math.round(sentence.vocabulary_feedback.score)}%
+                              Từ vựng: {sentence.vocabulary_feedback.score}
                             </span>
                           )}
                         </div>
@@ -384,7 +485,7 @@ export default function FeedbackPage() {
                   {/* Expanded Content */}
                   {expandedSentences.has(sentence.id) && (
                     <div className="px-4 pb-4 border-t border-gray-100">
-                      {/* AI Content */}
+                      {/* AI Content - Commented out
                       {sentence.ai_content && sentence.ai_content.length > 0 && (
                         <div className="pt-4 mb-4">
                           <div className="mb-2 text-sm font-semibold text-pink-600">🤖 AI nói:</div>
@@ -401,8 +502,9 @@ export default function FeedbackPage() {
                           </div>
                         </div>
                       )}
+                      */}
 
-                      {/* User Content */}
+                      {/* User Content - Commented out
                       {sentence.user_content && (
                         <div className="mb-4">
                           <div className="mb-2 text-sm font-semibold text-blue-600">👤 Bạn nói:</div>
@@ -414,25 +516,23 @@ export default function FeedbackPage() {
                           </AudioBubble>
                         </div>
                       )}
+                      */}
 
-                      {/* Pronunciation Errors */}
-                      {sentence.pronunciation_feedback && Object.keys(sentence.pronunciation_feedback.errors || {}).length > 0 && (
+                      {/* Pronunciation Feedback with Interactive Transcript */}
+                      {sentence.pronunciation_feedback && sentence.user_content?.content && (
                         <div className="mb-4">
-                          <div className="mb-2 text-sm font-semibold text-orange-600">🎤 Lỗi phát âm:</div>
-                          <div className="p-3 space-y-3 rounded-lg bg-orange-50">
-                            {Object.entries(sentence.pronunciation_feedback.errors).map(([word, explanation]) => (
-                              word !== 'null' && (
-                                <div key={word} className="flex flex-row items-center  gap-1">
-                                  <AudioBubble
-                                    audioUrl={sentence.pronunciation_feedback?.audio_urls?.[word]}
-                                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-orange-200 w-fit"
-                                  >
-                                    <span className="text-sm font-bold text-orange-700">{word}</span>
-                                  </AudioBubble>
-                                  <span className="text-sm text-gray-600 ml-1">{explanation}</span>
-                                </div>
-                              )
-                            ))}
+                          <div className="mb-2 text-sm font-semibold text-orange-600">🎤 Phát âm:</div>
+                          <div className="p-4 rounded-lg bg-orange-50">
+                            <div className="text-sm text-gray-700">
+                              {sentence.pronunciation_feedback.words && sentence.pronunciation_feedback.words.length > 0 ? (
+                                <InteractiveTranscript
+                                  words={sentence.pronunciation_feedback.words}
+                                  fallbackText={sentence.user_content.content}
+                                />
+                              ) : (
+                                <span>{sentence.user_content.content}</span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       )}
@@ -461,7 +561,7 @@ export default function FeedbackPage() {
                         </div>
                       )}
 
-                      {/* Fluency Info */}
+                      {/* Fluency Info - Commented out
                       {sentence.fluency_feedback && (
                         <div className="mb-4">
                           <div className="mb-2 text-sm font-semibold text-teal-600">🗣️ Độ trôi chảy:</div>
@@ -469,13 +569,13 @@ export default function FeedbackPage() {
                             <div className="flex items-center justify-between mb-2">
                               <span className="text-sm font-medium text-teal-700">Điểm</span>
                               <span className={`text-lg font-bold ${getScoreColor(sentence.fluency_feedback.score)}`}>
-                                {Math.round(sentence.fluency_feedback.score)}%
+                                {sentence.fluency_feedback.score}
                               </span>
                             </div>
                             <div className="w-full h-2 mb-3 overflow-hidden bg-teal-200 rounded-full">
                               <div
                                 className={`h-full rounded-full ${getScoreBg(sentence.fluency_feedback.score)}`}
-                                style={{ width: `${sentence.fluency_feedback.score}%` }}
+                                style={{ width: `${sentence.fluency_feedback.score * 10}%` }}
                               />
                             </div>
                             <div className="grid grid-cols-3 gap-2 text-xs text-gray-600">
@@ -495,6 +595,7 @@ export default function FeedbackPage() {
                           </div>
                         </div>
                       )}
+                      */}
 
                       {/* Development Feedback */}
                       {sentence.development_feedback && (
@@ -504,26 +605,26 @@ export default function FeedbackPage() {
                             <div className="flex items-center justify-between mb-2">
                               <span className="text-sm font-medium text-indigo-700">Điểm tổng</span>
                               <span className={`text-lg font-bold ${getScoreColor(sentence.development_feedback.score)}`}>
-                                {Math.round(sentence.development_feedback.score)}%
+                                {sentence.development_feedback.score}
                               </span>
                             </div>
                             <div className="w-full h-2 mb-3 overflow-hidden bg-indigo-200 rounded-full">
                               <div
                                 className={`h-full rounded-full ${getScoreBg(sentence.development_feedback.score)}`}
-                                style={{ width: `${sentence.development_feedback.score}%` }}
+                                style={{ width: `${sentence.development_feedback.score * 10}%` }}
                               />
                             </div>
                             <div className="grid grid-cols-3 gap-2 mb-3 text-xs text-gray-600">
                               <div className="p-2 text-center bg-white rounded-lg">
-                                <div className="font-semibold text-indigo-700">{Math.round(sentence.development_feedback.response_relevance * 10)}%</div>
+                                <div className="font-semibold text-indigo-700">{sentence.development_feedback.response_relevance}</div>
                                 <div>Độ liên quan</div>
                               </div>
                               <div className="p-2 text-center bg-white rounded-lg">
-                                <div className="font-semibold text-indigo-700">{Math.round(sentence.development_feedback.communication_maintenance * 10)}%</div>
+                                <div className="font-semibold text-indigo-700">{sentence.development_feedback.communication_maintenance}</div>
                                 <div>Duy trì giao tiếp</div>
                               </div>
                               <div className="p-2 text-center bg-white rounded-lg">
-                                <div className="font-semibold text-indigo-700">{Math.round(sentence.development_feedback.idea_development_quality * 10)}%</div>
+                                <div className="font-semibold text-indigo-700">{sentence.development_feedback.idea_development_quality}</div>
                                 <div>Chất lượng ý tưởng</div>
                               </div>
                             </div>
@@ -549,13 +650,13 @@ export default function FeedbackPage() {
                             <div className="flex items-center justify-between mb-2">
                               <span className="text-sm font-medium text-amber-700">Điểm</span>
                               <span className={`text-lg font-bold ${getScoreColor(sentence.vocabulary_feedback.score)}`}>
-                                {Math.round(sentence.vocabulary_feedback.score)}%
+                                {sentence.vocabulary_feedback.score}
                               </span>
                             </div>
                             <div className="w-full h-2 mb-3 overflow-hidden bg-amber-200 rounded-full">
                               <div
                                 className={`h-full rounded-full ${getScoreBg(sentence.vocabulary_feedback.score)}`}
-                                style={{ width: `${sentence.vocabulary_feedback.score}%` }}
+                                style={{ width: `${sentence.vocabulary_feedback.score * 10}%` }}
                               />
                             </div>
                             <div className="grid grid-cols-3 gap-2 mb-3 text-xs">

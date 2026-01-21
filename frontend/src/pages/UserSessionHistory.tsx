@@ -15,60 +15,80 @@ type ActivityItem = {
     scoreColor?: string;
     image?: string;
     date?: string; // ISO date string yyyy-mm-dd
+    startTime?: string; // ISO datetime
+    endTime?: string; // ISO datetime
     category?: string;
     tags?: string[];
     sessionId: number;
     scenarioId: number;
 };
 function ActivityCard({ item }: { item: ActivityItem }) {
-  return (
-    <div
-      className="bg-white rounded-xl p-3 md:p-4 flex flex-col sm:flex-row items-start sm:items-center gap-3 border hover:shadow-md transition-shadow"
-      style={{ borderColor: 'rgba(15,23,42,0.06)' }}
-    >
-      <div className="w-14 h-14 md:w-16 md:h-16 rounded-lg flex-shrink-0 flex items-center justify-center bg-gradient-to-b from-[#EFF6FF] to-[#E9F0FF] overflow-hidden">
-        {item.image ? (
-          <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
-        ) : (
-          <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
-            <path d="M5 20h14V8H5v12z" fill="#E6F0FF" />
-            <path d="M8 10h8v6H8z" fill="#C7E0FF" />
-          </svg>
-        )}
-      </div>
-
-      <div className="flex-1 w-full">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full">
-          <div className="flex-1">
-            <div className="font-semibold text-gray-900 text-base md:text-lg">{item.title}</div>
-            <div className="text-sm text-gray-500 mt-1">{item.subtitle}</div>
-            <div className="text-sm text-gray-500 mt-1">Session #{item.sessionId}</div>
-          </div>
-
-          <div className="text-right flex-shrink-0 mt-3 sm:mt-0 sm:ml-4">
-            {item.score !== undefined && (
-              <div className={`font-bold ${item.scoreColor} flex items-center gap-2 justify-end`}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-                  <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" opacity="0.15" />
-                  <circle cx="12" cy="12" r="6" stroke="currentColor" strokeWidth="1.5" fill="none" />
-                  <circle cx="12" cy="12" r="2" fill="currentColor" />
-                </svg>
-                <span>{item.score} / 100</span>
-              </div>
-            )}
-            <div className="mt-2">
-              <Link
-                to={`/feedback/${item.sessionId}`}
-                className="inline-block px-4 py-1 bg-black text-white rounded-full text-sm hover:bg-gray-800 transition-colors"
-              >
-                View
-              </Link>
+    return (
+        <div
+            className="bg-white rounded-xl p-3 md:p-4 flex flex-col sm:flex-row items-start sm:items-center gap-3 border hover:shadow-md transition-shadow"
+            style={{ borderColor: 'rgba(15,23,42,0.06)' }}
+        >
+            <div className="w-14 h-14 md:w-16 md:h-16 rounded-lg flex-shrink-0 flex items-center justify-center bg-gradient-to-b from-[#EFF6FF] to-[#E9F0FF] overflow-hidden">
+                {item.image ? (
+                    <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
+                ) : (
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+                        <path d="M5 20h14V8H5v12z" fill="#E6F0FF" />
+                        <path d="M8 10h8v6H8z" fill="#C7E0FF" />
+                    </svg>
+                )}
             </div>
-          </div>
+
+            <div className="flex-1 w-full">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between w-full">
+                    <div className="flex-1">
+                        <div className="font-semibold text-gray-900 text-base md:text-lg">{item.title}</div>
+                        <div className="text-sm text-gray-500 mt-1">{item.subtitle}</div>
+                        {item.startTime && (
+                            <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-gray-100 rounded-full">
+                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                    {new Date(item.startTime).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                                </span>
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full">
+                                    <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    {new Date(item.startTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                                    {item.endTime && (
+                                        <span className="text-gray-400">→ {new Date(item.endTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>
+                                    )}
+                                </span>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="text-right flex-shrink-0 mt-3 sm:mt-0 sm:ml-4">
+                        {item.score !== undefined && (
+                            <div className={`font-bold ${item.scoreColor} flex items-center gap-2 justify-end`}>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+                                    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" opacity="0.15" />
+                                    <circle cx="12" cy="12" r="6" stroke="currentColor" strokeWidth="1.5" fill="none" />
+                                    <circle cx="12" cy="12" r="2" fill="currentColor" />
+                                </svg>
+                                <span>{item.score} / 10</span>
+                            </div>
+                        )}
+                        <div className="mt-2">
+                            <Link
+                                to={`/feedback/${item.sessionId}`}
+                                className="inline-block px-4 py-1 bg-black text-white rounded-full text-sm hover:bg-gray-800 transition-colors"
+                            >
+                                View
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
-      </div>
-    </div>
-  );
+    );
 }
 
 export default function HistoryPage() {
@@ -106,7 +126,7 @@ export default function HistoryPage() {
     // Flatten all pages into single array
     const sessions: Session[] = useMemo(() => {
         if (!data?.pages) return [];
-        return data.pages.flatMap(page => 
+        return data.pages.flatMap(page =>
             page?.is_successful && Array.isArray(page.data) ? page.data : []
         );
     }, [data]);
@@ -134,9 +154,9 @@ export default function HistoryPage() {
             // Calculate score color based on overall_score
             let scoreColor = 'text-gray-500';
             if (session.overall_score !== null && session.overall_score !== undefined) {
-                if (session.overall_score >= 80) {
+                if (session.overall_score >= 8) {
                     scoreColor = 'text-green-600';
-                } else if (session.overall_score >= 60) {
+                } else if (session.overall_score >= 6) {
                     scoreColor = 'text-orange-500';
                 } else {
                     scoreColor = 'text-red-600';
@@ -151,6 +171,8 @@ export default function HistoryPage() {
                 scoreColor,
                 image: session.scenario?.img_url || '/images/hotrodongnghiep.jpg',
                 date: dateStr,
+                startTime: session.start_time,
+                endTime: session.end_time || undefined,
                 category: 'General',
                 tags: [],
                 sessionId: session.id,
@@ -376,7 +398,7 @@ export default function HistoryPage() {
                                 <ActivityCard key={activity.id} item={activity} />
                             ))}
                         </div>
-                        
+
                         <InfiniteScrollSentinel
                             sentinelRef={sentinelRef}
                             isLoading={isFetchingNextPage}

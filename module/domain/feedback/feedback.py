@@ -106,10 +106,8 @@ class Feedback:
                     "score": 0.0,
                     "status": "error",
                     "message": "Analysis failed",
-                    "errors": {},
-                    "audio_urls": {},
+                    "words": [],
                 }
-
 
             if isinstance(accuracy_result, Exception):
                 logger.error(f"Accuracy analysis failed: {accuracy_result}")
@@ -162,16 +160,14 @@ class Feedback:
                 score=pronunciation_result["score"],
                 status=pronunciation_result["status"],
                 message=pronunciation_result["message"],
-                errors={
-                    (k if isinstance(k, str) else str(k) if k is not None else ""):
-                    (v if isinstance(v, str) else str(v) if v is not None else "")
-                    for k, v in (pronunciation_result.get("errors") or {}).items()
-                },
-                audio_urls={
-                    (k if isinstance(k, str) else str(k) if k is not None else ""):
-                    (v if isinstance(v, str) else str(v) if v is not None else "")
-                    for k, v in (pronunciation_result.get("audio_urls") or {}).items()
-                },
+                words=[
+                    (
+                        w
+                        if isinstance(w, dict)
+                        else w.model_dump() if hasattr(w, "model_dump") else w
+                    )
+                    for w in (pronunciation_result.get("words") or [])
+                ],
             )
 
             accuracy_feedback = AccuracyFeedback(
@@ -228,8 +224,7 @@ class Feedback:
             "score": result.overall_score,
             "status": result.status,
             "message": result.message,
-            "errors": result.errors,
-            "audio_urls": result.audio_urls,
+            "words": result.words,
         }
 
     async def _analyze_accuracy(self, user_text: str) -> dict:
@@ -353,14 +348,15 @@ class Feedback:
             parts.append(
                 f"\n📢 Pronunciation needs improvement ({pronunciation['score']:.1f}/10)"
             )
-            if pronunciation["errors"]:
+            error_words = [
+                w for w in pronunciation.get("words", []) if w.get("is_error")
+            ]
+            if error_words:
                 parts.append(
-                    f"   Found {len(pronunciation['errors'])} word(s) with pronunciation errors:"
+                    f"   Found {len(error_words)} word(s) with pronunciation errors:"
                 )
-                for word, error in list(pronunciation["errors"].items())[
-                    :3
-                ]:  # Chỉ hiện 3 lỗi đầu
-                    parts.append(f"   • {word}: {error}")
+                for w in error_words[:3]:  # Chỉ hiện 3 lỗi đầu
+                    parts.append(f"   • {w['word']}: {w.get('ipa', '')}")
 
         # Fluency - removed from evaluation
 
@@ -388,4 +384,3 @@ class Feedback:
             parts.append(f"   Range level: {vocabulary['range_level']}")
 
         return "\n".join(parts)
-

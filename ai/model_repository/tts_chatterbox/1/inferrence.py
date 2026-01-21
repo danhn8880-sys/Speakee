@@ -5,7 +5,7 @@ import torchaudio
 
 import time
 
-from src.chatterbox import ChatterboxTTS
+from chatterbox import ChatterboxTTS
 from loguru import logger
 class ChatterboxInference():
     def __init__(self):

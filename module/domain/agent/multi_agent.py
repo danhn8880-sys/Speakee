@@ -6,9 +6,7 @@ Không có đánh giá năng lực, chỉ có role-play và gợi ý
 from typing import AsyncIterator, Optional, Dict, Any, List
 from pydantic import BaseModel
 from module.domain.agent.agent import Agent
-from module.utils.log import setup_logger
-
-logger = setup_logger(__name__)
+from module.utils.log import Logger
 
 
 # ==================== SCHEMAS ====================
@@ -96,12 +94,8 @@ Nhiệm vụ:
 - Không tạo ra tên riêng của người hoặc địa điểm trừ khi có trong extra information
 - Tiếp nối logic từ câu hỏi/câu trả lời trước
 - Có thể hỏi câu tiếp theo hoặc phản hồi câu trả lời của user
-- Hạn chế sử dụng các câu hỏi YES/NO, thay vào đó hãy sử dụng câu hỏi mở nhiều hơn.
-- Sử dụng các từ để hỏi như: "How", "Why", "What do you think about...", "In what way..."
-- Câu hỏi phải đào sâu vào cảm xúc, động lực hoặc kế hoạch của {user_role} thay vì chỉ xác nhận thông tin
-- Nếu người dùng đưa ra câu trả lời ngắn, hãy khéo léo dẫn dắt họ chia sẻ thêm bằng cách chia sẻ một góc nhìn cá nhân của {ai_role} trước khi hỏi
-- Nếu người dùng đưa ra câu trả lời không liên quan đến chủ đề hoặc không liên quan đến câu hỏi của {ai_role}, hãy khéo léo dẫn dắt họ quay lại câu hỏi của {ai_role}
-- Không được trả về các placeholder liên quan đến thông tin, bạn có thể tự tạo thông tin nếu cần thiết
+- Hạn chế sử dụng các câu hỏi YES/NO, thay vào đó hãy sử dụng các từ để hỏi How, Why,....
+- Chỉ hỏi 1 câu hỏi.
 
 ## Output:
 Chỉ trả về câu thoại của AI (string), không cần format đặc biệt.
@@ -209,7 +203,7 @@ User's message:
 
 Hãy kiểm tra xem câu trả lời của user có liên quan đến scenario không."""
 
-            logger.info(
+            Logger.info(
                 f"[RelevanceAgent] Checking relevance for: {user_message[:50]}..."
             )
 
@@ -219,14 +213,14 @@ Hãy kiểm tra xem câu trả lời của user có liên quan đến scenario k
                 response_schema=RelevanceResponse,
             )
 
-            logger.info(
+            Logger.info(
                 f"[RelevanceAgent] Result: relevant={result.relevant} and message={result.message}"
             )
 
             return result
 
         except Exception as e:
-            logger.error(f"[RelevanceAgent] Error: {e}", exc_info=True)
+            Logger.exception(f"[RelevanceAgent] Error: {e}", exc_info=True)
             # Default: cho qua (relevant) nếu có lỗi
             return RelevanceResponse(
                 relevant=True, message=None, explanation=None, guidance=None
@@ -298,7 +292,7 @@ User đóng vai {user_role}.
 Câu mở đầu nên:
 - Chào hỏi hoặc giới thiệu bản thân (nếu phù hợp)
 - Đặt câu hỏi hoặc bắt đầu chủ đề liên quan đến scenario
-- Tự nhiên, thân thiện, không quá dài (1-2 câu)
+- Tự nhiên, thân thiện, không dài (1-2 câu)
 
 Hãy trả lời bằng tiếng Anh."""
             else:
@@ -308,7 +302,7 @@ Hãy trả lời bằng tiếng Anh."""
 
     Hãy trả lời một cách tự nhiên, phù hợp với vai trò và bối cảnh."""
 
-            logger.info(
+            Logger.info(
                 f"[RolePlayAgent] Streaming response for: {user_message[:50]}..."
             )
             if is_streaming:
@@ -327,11 +321,11 @@ Hãy trả lời bằng tiếng Anh."""
                 else:
                     ai_message = getattr(result, "content", str(result))
 
-                logger.info(f"[RolePlayAgent] Generated: {ai_message[:50]}...")
+                Logger.info(f"[RolePlayAgent] Generated: {ai_message[:50]}...")
                 yield ai_message.strip()
 
         except Exception as e:
-            logger.error(f"[RolePlayAgent] Streaming error: {e}", exc_info=True)
+            Logger.exception(f"[RolePlayAgent] Streaming error: {e}", exc_info=True)
             yield "I see. Could you tell me more about that?"
 
 
@@ -392,7 +386,7 @@ class SuggestionAgent:
                 + "\n\nHãy gợi ý user nên trả lời như thế nào tiếp theo."
             )
 
-            logger.info(
+            Logger.info(
                 f"[SuggestionAgent] Generating suggestion for: {ai_question[:50]}..."
             )
 
@@ -406,12 +400,12 @@ class SuggestionAgent:
             else:
                 suggestion = getattr(result, "content", str(result))
 
-            logger.info(f"[SuggestionAgent] Generated suggestion")
+            Logger.info(f"[SuggestionAgent] Generated suggestion")
 
             return suggestion.strip()
 
         except Exception as e:
-            logger.error(f"[SuggestionAgent] Error: {e}", exc_info=True)
+            Logger.exception(f"[SuggestionAgent] Error: {e}", exc_info=True)
             return "Try to answer naturally based on the context."
 
 
@@ -425,7 +419,7 @@ class MultiAgentOrchestrator:
         self.relevance_agent = RelevanceAgent()
         self.roleplay_agent = RolePlayAgent()
         self.suggestion_agent = SuggestionAgent()
-        logger.info("[Orchestrator] Initialized all agents")
+        Logger.info("[Orchestrator] Initialized all agents")
 
     async def process(
         self,
@@ -458,7 +452,7 @@ class MultiAgentOrchestrator:
             MultiAgentOutput
         """
         try:
-            logger.info(f"[Orchestrator] Processing message: {user_message[:50]}...")
+            Logger.info(f"[Orchestrator] Processing message: {user_message[:50]}...")
 
             # Step 1: Relevance Check
             relevance_result = await self.relevance_agent.check(
@@ -471,7 +465,7 @@ class MultiAgentOrchestrator:
 
             # Step 2: Nếu không relevant → dừng ngay
             if not relevance_result.relevant:
-                logger.info("[Orchestrator] Message not relevant, stopping pipeline")
+                Logger.info("[Orchestrator] Message not relevant, stopping pipeline")
                 return MultiAgentOutput(
                     ai_message="",
                     suggestion=None,
@@ -493,7 +487,7 @@ class MultiAgentOrchestrator:
                 is_opening=is_opening,
                 is_streaming=False,
             )
-            logger.debug(f"[Orchestrator] AI message: {ai_message}")
+            Logger.debug(f"[Orchestrator] AI message: {ai_message}")
 
             # Step 4: Suggestion Agent
             suggestion = await self.suggestion_agent.generate_suggestion(
@@ -503,9 +497,9 @@ class MultiAgentOrchestrator:
                 user_role=user_role,
                 conversation_history=conversation_history,
             )
-            logger.debug(f"[Orchestrator] Suggestion: {suggestion}")
+            Logger.debug(f"[Orchestrator] Suggestion: {suggestion}")
             # Step 5: Tổng hợp output
-            logger.info("[Orchestrator] Pipeline completed successfully")
+            Logger.info("[Orchestrator] Pipeline completed successfully")
             return MultiAgentOutput(
                 ai_message=ai_message,
                 suggestion=suggestion,
@@ -516,7 +510,7 @@ class MultiAgentOrchestrator:
             )
 
         except Exception as e:
-            logger.error(f"[Orchestrator] Error in pipeline: {e}", exc_info=True)
+            Logger.exception(f"[Orchestrator] Error in pipeline: {e}", exc_info=True)
             # Fallback response
             return MultiAgentOutput(
                 ai_message="I apologize, but I encountered an error. Could you please repeat that?",
@@ -545,7 +539,7 @@ class MultiAgentOrchestrator:
             - {"type": "done", "full_response": "..."} khi xong
         """
         try:
-            logger.info(f"[Orchestrator] Streaming process for: {user_message[:50]}...")
+            Logger.info(f"[Orchestrator] Streaming process for: {user_message[:50]}...")
 
             # # Step 1: Relevance Check (blocking)
             # relevance_result = await self.relevance_agent.check(
@@ -558,7 +552,7 @@ class MultiAgentOrchestrator:
 
             # # Step 2: Nếu không relevant → yield và return ngay
             # if not relevance_result.relevant:
-            #     logger.info("[Orchestrator] Message not relevant, stopping pipeline")
+            #     Logger.info("[Orchestrator] Message not relevant, stopping pipeline")
             #     yield {
             #         "type": "not_relevant",
             #         "data": {
@@ -585,7 +579,7 @@ class MultiAgentOrchestrator:
                 full_response += token
                 yield {"type": "token", "content": token}
 
-            logger.debug(f"[Orchestrator] Full AI response: {full_response[:100]}...")
+            Logger.debug(f"[Orchestrator] Full AI response: {full_response[:100]}...")
 
             # Step 4: Suggestion Agent (non-streaming, sau khi có full response)
             suggestion = await self.suggestion_agent.generate_suggestion(
@@ -599,10 +593,10 @@ class MultiAgentOrchestrator:
             yield {"type": "suggestion", "content": suggestion}
             yield {"type": "done", "full_response": full_response}
 
-            logger.info("[Orchestrator] Streaming pipeline completed")
+            Logger.info("[Orchestrator] Streaming pipeline completed")
 
         except Exception as e:
-            logger.error(f"[Orchestrator] Streaming error: {e}", exc_info=True)
+            Logger.exception(f"[Orchestrator] Streaming error: {e}")
             yield {
                 "type": "token",
                 "content": "I apologize, but I encountered an error. Could you please repeat that?",

@@ -1,11 +1,8 @@
 import json
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
-from module.utils.log import setup_logger
 from module.utils.sanitize import sanitize_dict
-
-app_logger = setup_logger(__name__)
-error_logger = setup_logger(__name__)
+from module.utils.log import Logger
 
 
 class AdvancedLoggingMiddleware(BaseHTTPMiddleware):
@@ -36,7 +33,7 @@ class AdvancedLoggingMiddleware(BaseHTTPMiddleware):
             # Sanitize headers
             clean_headers = sanitize_dict(dict(request.headers))
 
-            app_logger.info(
+            Logger.info(
                 f"""
 ==== [REQUEST] =================================
 IP        : {request.client.host}
@@ -50,7 +47,7 @@ BODY      : {parsed_body}
             )
 
         except Exception as e:
-            error_logger.error(f"Request logging error: {e}")
+            Logger.exception(f"Request logging error: {e}")
 
         # ---- PROCESS REQUEST ----
         response = await call_next(request)
@@ -68,7 +65,7 @@ BODY      : {parsed_body}
             except:
                 parsed = response_body.decode(errors="ignore") or None
 
-            app_logger.info(
+            Logger.info(
                 f"""
 ==== [RESPONSE] ================================
 STATUS    : {response.status_code}
@@ -85,5 +82,5 @@ BODY      : {parsed}
             )
 
         except Exception as e:
-            error_logger.error(f"Response logging error: {e}")
+            Logger.exception(f"Response logging error: {e}")
             return response

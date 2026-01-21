@@ -45,7 +45,7 @@ function ActivityCard({ item }: { item: ActivityItem }) {
                   <circle cx="12" cy="12" r="6" stroke="currentColor" strokeWidth="1.5" fill="none" />
                   <circle cx="12" cy="12" r="2" fill="currentColor" />
                 </svg>
-                <span>{item.score} / 100</span>
+                <span>{item.score} / 10</span>
               </div>
             )}
             <div className="mt-2">
@@ -67,7 +67,7 @@ const mockActivities: ActivityItem[] = [
     id: '1',
     title: 'Phỏng vấn trực tuyến',
     subtitle: 'Junior software developer - Paradox',
-    score: 86,
+    score: 8.6,
     scoreColor: 'text-green-600',
     image: '/images/hotrodongnghiep.jpg',
     date: '2025-11-26',
@@ -80,7 +80,7 @@ const mockActivities: ActivityItem[] = [
     id: '2',
     title: 'Luyện giao tiếp cùng khách hàng - Grab',
     subtitle: 'Nhân viên Grab',
-    score: 81,
+    score: 8.1,
     scoreColor: 'text-green-600',
     image: grabImg,
     date: '2025-11-26',
@@ -93,7 +93,7 @@ const mockActivities: ActivityItem[] = [
     id: '3',
     title: 'Đề xuất tăng lương',
     subtitle: 'Staff',
-    score: 68,
+    score: 6.8,
     scoreColor: 'text-orange-500',
     image: '/images/dexuattangluong.jpg',
     date: '2025-09-03',
@@ -106,7 +106,7 @@ const mockActivities: ActivityItem[] = [
     id: '4',
     title: 'Phỏng vấn thực tập sinh AI',
     subtitle: 'Interviewee',
-    score: 49,
+    score: 4.9,
     scoreColor: 'text-red-600',
     image: '/images/thuctapsinh.jpg',
     date: '2025-09-03',
@@ -118,32 +118,32 @@ const mockActivities: ActivityItem[] = [
 ];
 export default function UserSessionHistory() {
 
-    return(
-      <div className="mt-12 mb-8">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold text-gray-900">History</h2>
-          <Link
-            to="/history"
-            className="text-primary-600 hover:text-primary-700 font-medium text-sm flex items-center gap-1 transition-colors"
-          >
-            View all
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </Link>
-        </div>
+  return (
+    <div className="mt-12 mb-8">
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-2xl font-bold text-gray-900">History</h2>
+        <Link
+          to="/history"
+          className="text-primary-600 hover:text-primary-700 font-medium text-sm flex items-center gap-1 transition-colors"
+        >
+          View all
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </Link>
+      </div>
 
-        {mockActivities.length > 0 ? (
-          <div className="space-y-4">
-            {mockActivities.slice(0, 3).map((activity) => (
-              <ActivityCard key={activity.id} item={activity} />
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-8 text-gray-500">
-            Chưa có lịch sử hoạt động
-          </div>
-        )}
-      </div>)
+      {mockActivities.length > 0 ? (
+        <div className="space-y-4">
+          {mockActivities.slice(0, 3).map((activity) => (
+            <ActivityCard key={activity.id} item={activity} />
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-8 text-gray-500">
+          Chưa có lịch sử hoạt động
+        </div>
+      )}
+    </div>)
 
 }

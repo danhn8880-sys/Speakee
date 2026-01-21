@@ -15,14 +15,14 @@ if [ -f .env ]; then
 fi
 
 # Default values (can be overridden by .env)
-SSH_HOST="${SSH_HOST:-}"
-SSH_FORWARD_PORTS="${SSH_FORWARD_PORTS:-6010:localhost:6010 9010:localhost:9010}"
+SSH_HOST="${SSH_HOST}"
+SSH_FORWARD_PORTS="${SSH_FORWARD_PORTS}"
 
 if [ -z "$SSH_HOST" ]; then
     echo "⚠️  SSH_HOST not set in .env, skipping port forwarding"
     echo "   To enable, add to .env:"
     echo "   SSH_HOST=your-server-hostname"
-    echo "   SSH_FORWARD_PORTS=6010:localhost:6010 9010:localhost:9010"
+    echo "   SSH_FORWARD_PORTS=6010:localhost:6010 9010:localhost:9010 8000:localhost:8000 8001:localhost:8001 8002:localhost:8002"
     exit 0
 fi
 

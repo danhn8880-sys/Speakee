@@ -4,6 +4,7 @@ from ..tables import Scenario, Session
 import json
 from sqlalchemy import desc
 
+
 def create_scenario(data: Scenario):
     try:
         db.session.add(data)
@@ -16,15 +17,16 @@ def create_scenario(data: Scenario):
 
 
 def get_all_scenarios(user_id: int, skip: int = 1, limit: int = 10):
-    
+
     return (
         db.session.query(Scenario)
         .filter((Scenario.user_id == user_id) | (Scenario.user_id == 1))
         .order_by(desc(Scenario.id))
-        .offset(skip) 
+        .offset(skip)
         .limit(limit)
         .all()
     )
+
 
 def get_scenario_dict(id: int):
     """Get scenario as dict format for API responses"""
@@ -74,15 +76,16 @@ def get_user_scenarios(user_id: int, skip: int = 1, limit: int = 10):
         .all()
     )
 
-def get_system_scenarios(skip: int = 1, limit: int = 10):
-    return (
-        db.session.query(Scenario)
-        .filter(Scenario.user_id == 1)
-        .order_by(desc(Scenario.id))
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
+
+def get_system_scenarios(skip: int = 1, limit: int = 10, search: Optional[str] = None):
+    query = db.session.query(Scenario).filter(Scenario.user_id == 1)
+
+    # Add search filter if provided
+    if search:
+        query = query.filter(Scenario.title.ilike(f"%{search}%"))
+
+    return query.order_by(desc(Scenario.id)).offset(skip).limit(limit).all()
+
 
 def get_scenario(id: int):
     return db.session.query(Scenario).filter(Scenario.id == id).one_or_none()

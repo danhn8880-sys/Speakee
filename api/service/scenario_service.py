@@ -94,13 +94,13 @@ async def upload_scenario_image(image_file: UploadFile, scenario_id: int = None)
     # Determine content type
     content_type = image_file.content_type or f"image/{file_ext}"
 
-    # Upload to MinIO
-    minio_client.upload_image(
+    # Upload to MinIO - returns full path with folder prefix
+    full_object_name = minio_client.upload_image(
         file_data=file_content, object_name=object_name, content_type=content_type
     )
 
-    # Get presigned URL
-    image_url = minio_client.get_image_url(object_name)
+    # Get presigned URL using full object name
+    image_url = minio_client.get_image_url(full_object_name)
 
     return image_url
 
@@ -139,7 +139,9 @@ async def create_scenario(
         if image_file:
             img_url = await upload_scenario_image(image_file)
         else:
-            img_url = "https://upload.dutai.site/scenario-images/scenarios/1728569829771.jpeg"
+            img_url = (
+                "https://upload.dutai.site/scenario-images/scenarios/1728569829771.jpeg"
+            )
 
         # Save to database
         scenario = Scenario(
@@ -172,79 +174,89 @@ async def create_scenario(
 
 def _format_paginated_data(data: list, offset: int, limit: int):
     if not data:
-        return {
-            "data": [],
-            "has_more": False,
-            "current_page": offset
-        }
+        return {"data": [], "has_more": False, "current_page": offset}
 
     scenarios = [
         ScenarioResponse.model_validate(row, from_attributes=True) for row in data
     ]
-    
+
     # Nếu số lượng item bằng đúng limit, khả năng cao vẫn còn trang tiếp theo
     has_more = len(scenarios) == limit
 
     return {
         "items": [s.model_dump() for s in scenarios],
         "has_more": has_more,
-        "current_page": offset
+        "current_page": offset,
     }
+
 
 def get_all_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
     try:
         user_id = user_repository.get_user_id_by_auth_id(auth_id)
         if not user_id:
-            return MessageResponse(status_code=404, is_successful=False, data="User not found")
-        
+            return MessageResponse(
+                status_code=404, is_successful=False, data="User not found"
+            )
+
         skip = (offset - 1) * limit
         data = scenario_repository.get_all_scenarios(user_id, skip, limit)
-        
+
         paginated_data = _format_paginated_data(data, offset, limit)
         data = paginated_data.get("items")
         metadata = {}
         metadata["has_more"] = paginated_data.get("has_more", False)
         metadata["current_page"] = paginated_data.get("current_page", 1)
 
-        return MessageResponse(status_code=200, is_successful=True, data=data, metadata=metadata)
+        return MessageResponse(
+            status_code=200, is_successful=True, data=data, metadata=metadata
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
+
 
 def get_user_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
     try:
         user_id = user_repository.get_user_id_by_auth_id(auth_id)
         if not user_id:
-            return MessageResponse(status_code=404, is_successful=False, data="User not found")
-        
+            return MessageResponse(
+                status_code=404, is_successful=False, data="User not found"
+            )
+
         skip = (offset - 1) * limit
         data = scenario_repository.get_user_scenarios(user_id, skip, limit)
-        
+
         paginated_data = _format_paginated_data(data, offset, limit)
         data = paginated_data.get("items")
         metadata = {}
         metadata["has_more"] = paginated_data.get("has_more", False)
         metadata["current_page"] = paginated_data.get("current_page", 1)
 
-
-        return MessageResponse(status_code=200, is_successful=True, data=data, metadata=metadata)
+        return MessageResponse(
+            status_code=200, is_successful=True, data=data, metadata=metadata
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
-def get_system_scenarios(offset: int = 1, limit: int = 10):
+
+def get_system_scenarios(
+    offset: int = 1, limit: int = 10, search: Optional[str] = None
+):
     try:
         skip = (offset - 1) * limit
-        data = scenario_repository.get_system_scenarios(skip, limit)
-        
+        data = scenario_repository.get_system_scenarios(skip, limit, search)
+
         paginated_data = _format_paginated_data(data, offset, limit)
         data = paginated_data.get("items")
         metadata = {}
         metadata["has_more"] = paginated_data.get("has_more", False)
         metadata["current_page"] = paginated_data.get("current_page", 1)
 
-        
-        return MessageResponse(status_code=200, is_successful=True, data=data, metadata=metadata)
+        return MessageResponse(
+            status_code=200, is_successful=True, data=data, metadata=metadata
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
+
 
 def get_scenario(id: int, auth_id: int):
     try:
