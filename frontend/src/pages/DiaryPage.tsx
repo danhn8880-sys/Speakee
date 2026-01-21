@@ -12,9 +12,7 @@ import {
   PlayCircleIcon
 } from '@heroicons/react/24/solid';
 
-// ============================================================================
 // 1. STYLES & ANIMATIONS
-// ============================================================================
 const gameStyles = `
   /* Animation Rồng */
   @keyframes dragonFloat { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-10px); } }
@@ -49,9 +47,7 @@ const gameStyles = `
   .custom-scroll:hover::-webkit-scrollbar-thumb { background-color: #d1d5db; }
 `;
 
-// ============================================================================
 // 2. DATA CONSTANTS & HELPERS
-// ============================================================================
 const DAILY_TARGET_TASKS = 5;
 const GOAL_DAYS = 20;
 
@@ -98,15 +94,45 @@ const getWeeklyData = (weekId: number) => {
   return { chartData, scoresData };
 };
 
-// ============================================================================
 // 3. ASSET: DRAGON EVOLUTION
-// ============================================================================
 const MascotDragon = ({ stage }: { stage: string }) => {
-  const C = {
-    skin: "#22c55e", skinDark: "#15803d", belly: "#fde047",
-    horn: "#f97316", wing: "#86efac", blush: "#f472b6",
-    gold: "#f59e0b", rays: "#fef3c7"
-  };
+    const C = {
+      skin: "#22c55e", skinDark: "#15803d", belly: "#fde047", 
+      horn: "#f97316", wing: "#86efac", blush: "#f472b6",
+      gold: "#f59e0b", rays: "#fef3c7"
+    };
+
+    // --- Tăng kích thước SVG cho phù hợp với khung 400px ---
+    if (stage === 'egg' || stage === 'cracking') {
+        return (
+            <div className="w-48 h-48 relative flex items-center justify-center mt-12">
+                 <svg viewBox="0 0 100 120" className={`w-full h-full drop-shadow-xl ${stage==='cracking' ? 'animate-pulse' : ''}`}>
+                    <path d="M50 10 C 20 10, 10 40, 10 70 C 10 105, 30 115, 50 115 C 70 115, 90 105, 90 70 C 90 40, 80 10, 50 10 Z" fill="#ffffff" stroke={C.skin} strokeWidth="3"/>
+                    <circle cx="35" cy="50" r="8" fill={C.wing}/> <circle cx="65" cy="80" r="10" fill={C.wing}/> <circle cx="40" cy="90" r="5" fill={C.wing}/>
+                    {stage === 'cracking' && <path d="M50 20 L 40 40 L 55 50 L 40 65 L 50 75" stroke="#f59e0b" strokeWidth="3" fill="none" strokeLinecap="round"/>}
+                 </svg>
+            </div>
+        )
+    }
+
+    if (stage === 'baby') {
+        return (
+            <div className="w-56 h-56 relative anim-bounce flex items-center justify-center mt-20">
+               <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible drop-shadow-lg">
+                  <path d="M60 110 Q 40 90 55 80" fill={C.wing} stroke={C.skinDark} strokeWidth="2" />
+                  <path d="M140 110 Q 160 90 145 80" fill={C.wing} stroke={C.skinDark} strokeWidth="2" />
+                  <ellipse cx="100" cy="130" rx="45" ry="40" fill={C.skin} stroke={C.skinDark} strokeWidth="3"/>
+                  <ellipse cx="100" cy="135" rx="25" ry="25" fill={C.belly} />
+                  <circle cx="100" cy="80" r="40" fill={C.skin} stroke={C.skinDark} strokeWidth="3"/>
+                  <g transform="translate(100, 80)">
+                     <circle cx="-15" cy="0" r="5" fill="#1e293b"/> <circle cx="15" cy="0" r="5" fill="#1e293b"/>
+                     <circle cx="-20" cy="10" r="4" fill={C.blush} opacity="0.6"/> <circle cx="20" cy="10" r="4" fill={C.blush} opacity="0.6"/>
+                     <path d="M-5 5 Q 0 8 5 5" stroke={C.skinDark} strokeWidth="2" fill="none" strokeLinecap="round"/>
+                  </g>
+               </svg>
+            </div>
+        )
+    }
 
   // --- Tăng kích thước SVG cho phù hợp với khung 400px ---
 
@@ -241,12 +267,10 @@ const MascotDragon = ({ stage }: { stage: string }) => {
   )
 }
 
-// ============================================================================
 // 4. MAIN PAGE
-// ============================================================================
 export default function DiaryPage() {
-  const [activeTab, setActiveTab] = useState<'today' | 'weekly' | 'monthly'>('weekly');
-  const [testDays, setTestDays] = useState(17);
+  const [activeTab, setActiveTab] = useState<'today' | 'weekly' | 'monthly'>('today');
+  const [testDays, setTestDays] = useState(17); 
   const [showCalendarSelect, setShowCalendarSelect] = useState(false);
   const [selectedWeekIndex, setSelectedWeekIndex] = useState(0);
 
