@@ -5,7 +5,7 @@ Phân tích theo rubric: Range, Topic breadth, Precision
 
 import asyncio
 from typing import List, Dict
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from loguru import logger
 from module.domain.agent.agent import Agent
 from module.schema.feedback import VocabularyFeedback, VocabularyDetail
@@ -16,9 +16,9 @@ from module.domain.feedback.prompts import (
 
 
 class VocabularyAnalysisResult(BaseModel):
-    """Kết quả phân tích từ vựng từ LLM"""
-    score: float  # 0-10 điểm theo rubric (will be converted to 0-100)
-    range_level: str  # "extremely_limited", "limited", "reasonable", "wide", "very_wide"
+    """Kết quả phân tích từ vựng mới theo yêu cầu"""
+    score: float  # Điểm tổng quát (0-10)
+    range_level: str = Field(description="CEFR level: A1, A2, B1, B2, C1, hoặc C2")
     topic_breadth: str  # "no_response", "basic_facts", "simple_facts", "diverse_facts", "very_diverse"
     precision_level: str  # "very_low", "low", "moderate", "high", "very_high"
     vocabulary_list: List[Dict[str, str]]  # [{"word": "...", "level": "...", "context": "..."}]

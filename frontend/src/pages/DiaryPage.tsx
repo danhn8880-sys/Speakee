@@ -11,6 +11,7 @@ import {
   CheckCircleIcon,
   PlayCircleIcon
 } from '@heroicons/react/24/solid';
+import { useMonthlyTracking, useMonthlyStreak } from '@/hooks/useTracking';
 
 // 1. STYLES & ANIMATIONS
 const gameStyles = `
@@ -96,43 +97,43 @@ const getWeeklyData = (weekId: number) => {
 
 // 3. ASSET: DRAGON EVOLUTION
 const MascotDragon = ({ stage }: { stage: string }) => {
-    const C = {
-      skin: "#22c55e", skinDark: "#15803d", belly: "#fde047", 
-      horn: "#f97316", wing: "#86efac", blush: "#f472b6",
-      gold: "#f59e0b", rays: "#fef3c7"
-    };
+  const C = {
+    skin: "#22c55e", skinDark: "#15803d", belly: "#fde047",
+    horn: "#f97316", wing: "#86efac", blush: "#f472b6",
+    gold: "#f59e0b", rays: "#fef3c7"
+  };
 
-    // --- Tăng kích thước SVG cho phù hợp với khung 400px ---
-    if (stage === 'egg' || stage === 'cracking') {
-        return (
-            <div className="w-48 h-48 relative flex items-center justify-center mt-12">
-                 <svg viewBox="0 0 100 120" className={`w-full h-full drop-shadow-xl ${stage==='cracking' ? 'animate-pulse' : ''}`}>
-                    <path d="M50 10 C 20 10, 10 40, 10 70 C 10 105, 30 115, 50 115 C 70 115, 90 105, 90 70 C 90 40, 80 10, 50 10 Z" fill="#ffffff" stroke={C.skin} strokeWidth="3"/>
-                    <circle cx="35" cy="50" r="8" fill={C.wing}/> <circle cx="65" cy="80" r="10" fill={C.wing}/> <circle cx="40" cy="90" r="5" fill={C.wing}/>
-                    {stage === 'cracking' && <path d="M50 20 L 40 40 L 55 50 L 40 65 L 50 75" stroke="#f59e0b" strokeWidth="3" fill="none" strokeLinecap="round"/>}
-                 </svg>
-            </div>
-        )
-    }
+  // --- Tăng kích thước SVG cho phù hợp với khung 400px ---
+  if (stage === 'egg' || stage === 'cracking') {
+    return (
+      <div className="w-48 h-48 relative flex items-center justify-center mt-12">
+        <svg viewBox="0 0 100 120" className={`w-full h-full drop-shadow-xl ${stage === 'cracking' ? 'animate-pulse' : ''}`}>
+          <path d="M50 10 C 20 10, 10 40, 10 70 C 10 105, 30 115, 50 115 C 70 115, 90 105, 90 70 C 90 40, 80 10, 50 10 Z" fill="#ffffff" stroke={C.skin} strokeWidth="3" />
+          <circle cx="35" cy="50" r="8" fill={C.wing} /> <circle cx="65" cy="80" r="10" fill={C.wing} /> <circle cx="40" cy="90" r="5" fill={C.wing} />
+          {stage === 'cracking' && <path d="M50 20 L 40 40 L 55 50 L 40 65 L 50 75" stroke="#f59e0b" strokeWidth="3" fill="none" strokeLinecap="round" />}
+        </svg>
+      </div>
+    )
+  }
 
-    if (stage === 'baby') {
-        return (
-            <div className="w-56 h-56 relative anim-bounce flex items-center justify-center mt-20">
-               <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible drop-shadow-lg">
-                  <path d="M60 110 Q 40 90 55 80" fill={C.wing} stroke={C.skinDark} strokeWidth="2" />
-                  <path d="M140 110 Q 160 90 145 80" fill={C.wing} stroke={C.skinDark} strokeWidth="2" />
-                  <ellipse cx="100" cy="130" rx="45" ry="40" fill={C.skin} stroke={C.skinDark} strokeWidth="3"/>
-                  <ellipse cx="100" cy="135" rx="25" ry="25" fill={C.belly} />
-                  <circle cx="100" cy="80" r="40" fill={C.skin} stroke={C.skinDark} strokeWidth="3"/>
-                  <g transform="translate(100, 80)">
-                     <circle cx="-15" cy="0" r="5" fill="#1e293b"/> <circle cx="15" cy="0" r="5" fill="#1e293b"/>
-                     <circle cx="-20" cy="10" r="4" fill={C.blush} opacity="0.6"/> <circle cx="20" cy="10" r="4" fill={C.blush} opacity="0.6"/>
-                     <path d="M-5 5 Q 0 8 5 5" stroke={C.skinDark} strokeWidth="2" fill="none" strokeLinecap="round"/>
-                  </g>
-               </svg>
-            </div>
-        )
-    }
+  if (stage === 'baby') {
+    return (
+      <div className="w-56 h-56 relative anim-bounce flex items-center justify-center mt-20">
+        <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible drop-shadow-lg">
+          <path d="M60 110 Q 40 90 55 80" fill={C.wing} stroke={C.skinDark} strokeWidth="2" />
+          <path d="M140 110 Q 160 90 145 80" fill={C.wing} stroke={C.skinDark} strokeWidth="2" />
+          <ellipse cx="100" cy="130" rx="45" ry="40" fill={C.skin} stroke={C.skinDark} strokeWidth="3" />
+          <ellipse cx="100" cy="135" rx="25" ry="25" fill={C.belly} />
+          <circle cx="100" cy="80" r="40" fill={C.skin} stroke={C.skinDark} strokeWidth="3" />
+          <g transform="translate(100, 80)">
+            <circle cx="-15" cy="0" r="5" fill="#1e293b" /> <circle cx="15" cy="0" r="5" fill="#1e293b" />
+            <circle cx="-20" cy="10" r="4" fill={C.blush} opacity="0.6" /> <circle cx="20" cy="10" r="4" fill={C.blush} opacity="0.6" />
+            <path d="M-5 5 Q 0 8 5 5" stroke={C.skinDark} strokeWidth="2" fill="none" strokeLinecap="round" />
+          </g>
+        </svg>
+      </div>
+    )
+  }
 
   // --- Tăng kích thước SVG cho phù hợp với khung 400px ---
 
@@ -269,23 +270,27 @@ const MascotDragon = ({ stage }: { stage: string }) => {
 
 // 4. MAIN PAGE
 export default function DiaryPage() {
-  const [activeTab, setActiveTab] = useState<'today' | 'weekly' | 'monthly'>('today');
-  const [testDays, setTestDays] = useState(17); 
+  const [activeTab, setActiveTab] = useState<'today' | 'weekly' | 'monthly'>('monthly');
+  const [testDays, setTestDays] = useState(17);
   const [showCalendarSelect, setShowCalendarSelect] = useState(false);
   const [selectedWeekIndex, setSelectedWeekIndex] = useState(0);
+  const [currentMonth, setCurrentMonth] = useState(new Date().getMonth() + 1);
+  const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
+
+  // Fetch monthly data from API
+  const { data: monthlyData, isLoading: monthlyLoading } = useMonthlyTracking(currentMonth, currentYear);
+  const { data: streakData } = useMonthlyStreak(currentMonth, currentYear);
 
   const { chartData, scoresData } = useMemo(() => getWeeklyData(selectedWeekIndex), [selectedWeekIndex]);
 
-  const monthlyCalendar = Array.from({ length: 28 }, (_, i) => {
-    const day = i + 1;
-    let status = 'future';
-    const randomTasks = Math.floor(Math.random() * 8);
-    if (day <= testDays) {
-      status = randomTasks >= 5 ? 'active' : 'missed';
-      if (day === testDays) status = 'current';
-    }
-    return { day, status };
-  });
+  // Generate calendar for current month
+  const monthlyCalendar = useMemo(() => {
+    const daysInMonth = new Date(currentYear, currentMonth, 0).getDate();
+    return Array.from({ length: daysInMonth }, (_, i) => ({
+      day: i + 1,
+      status: 'default'
+    }));
+  }, [currentMonth, currentYear]);
 
   let stage = 'egg';
   let message = "Start Journey";
@@ -303,6 +308,50 @@ export default function DiaryPage() {
 
   const handlePrevWeek = () => { if (selectedWeekIndex < AVAILABLE_WEEKS.length - 1) setSelectedWeekIndex(prev => prev + 1); };
   const handleNextWeek = () => { if (selectedWeekIndex > 0) setSelectedWeekIndex(prev => prev - 1); };
+
+  // Handle month navigation
+  const handlePrevMonth = () => {
+    if (currentMonth === 1) {
+      setCurrentMonth(12);
+      setCurrentYear(currentYear - 1);
+    } else {
+      setCurrentMonth(currentMonth - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (currentMonth === 12) {
+      setCurrentMonth(1);
+      setCurrentYear(currentYear + 1);
+    } else {
+      setCurrentMonth(currentMonth + 1);
+    }
+  };
+
+  // Calculate monthly stats from API data
+  const monthlyStats = useMemo(() => {
+    if (!monthlyData) return { averageScore: 0, totalHours: 0, activeDays: new Set() };
+
+    const activeDays = new Set<number>();
+    monthlyData.chart_data.forEach(point => {
+      // Parse day from label format "DD/MM"
+      const day = parseInt(point.label.split('/')[0]);
+      // Only add days that have sessions
+      if (point.count > 0) {
+        activeDays.add(day);
+      }
+    });
+
+    return {
+      averageScore: 7.9, // Calculate from sessions when available
+      totalHours: Math.round((monthlyData.total_duration / 60) * 10) / 10,
+      activeDays
+    };
+  }, [monthlyData]);
+
+  const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'];
+  const currentMonthName = monthNames[currentMonth - 1];
 
   return (
     <>
@@ -577,25 +626,37 @@ export default function DiaryPage() {
                   {/* Calendar Section */}
                   <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm flex-1 flex flex-col h-full">
                     <div className="flex items-center justify-between mb-6 flex-shrink-0">
-                      <button className="p-1 hover:bg-gray-100 rounded-full text-gray-400"><ChevronLeftIcon className="w-5 h-5" /></button>
-                      <h2 className="text-lg font-bold text-gray-900">February 2025</h2>
-                      <button className="p-1 hover:bg-gray-100 rounded-full text-gray-400"><ChevronRightIcon className="w-5 h-5" /></button>
+                      <button onClick={handlePrevMonth} className="p-1 hover:bg-gray-100 rounded-full text-gray-400">
+                        <ChevronLeftIcon className="w-5 h-5" />
+                      </button>
+                      <h2 className="text-lg font-bold text-gray-900">{currentMonthName} {currentYear}</h2>
+                      <button onClick={handleNextMonth} className="p-1 hover:bg-gray-100 rounded-full text-gray-400">
+                        <ChevronRightIcon className="w-5 h-5" />
+                      </button>
                     </div>
                     <div className="flex-1 flex flex-col justify-center">
                       <div className="grid grid-cols-7 mb-4 text-center">
                         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <span key={i} className="text-xs font-bold text-gray-400 uppercase">{d}</span>)}
                       </div>
                       <div className="grid grid-cols-7 gap-y-3 gap-x-1 justify-items-center md:gap-y-6 md:gap-x-4">
-                        {monthlyCalendar.map((item, index) => (
-                          <div key={index} className={`w-7 h-7 md:w-12 md:h-12 rounded-full flex items-center justify-center text-xs font-semibold shadow-sm transition-all
-                                ${item.status === 'active' ? 'bg-orange-500 text-white shadow-orange-200' : ''}
-                                ${item.status === 'missed' ? 'bg-gray-50 text-gray-300' : ''}
-                                ${item.status === 'current' ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white ring-4 ring-blue-100' : ''}
-                                ${item.status === 'future' ? 'bg-transparent text-gray-200' : ''}
-                              `}>
-                            {item.day}
-                          </div>
-                        ))}
+                        {monthlyCalendar.map((item, index) => {
+                          const isActive = monthlyStats.activeDays.has(item.day);
+                          const today = new Date();
+                          const isToday = item.day === today.getDate() &&
+                            currentMonth === (today.getMonth() + 1) &&
+                            currentYear === today.getFullYear();
+
+                          return (
+                            <div key={index} className={`w-7 h-7 md:w-12 md:h-12 rounded-full flex items-center justify-center text-xs font-semibold shadow-sm transition-all
+                                  ${isActive ? 'bg-orange-500 text-white shadow-orange-200' : ''}
+                                  ${!isActive && item.day <= today.getDate() ? 'bg-gray-50 text-gray-300' : ''}
+                                  ${isToday ? 'bg-gradient-to-r from-blue-500 to-purple-500 text-white ring-4 ring-blue-100' : ''}
+                                  ${!isActive && !isToday && item.day > today.getDate() ? 'bg-transparent text-gray-200' : ''}
+                                `}>
+                              {item.day}
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
@@ -604,11 +665,15 @@ export default function DiaryPage() {
                   <div className="grid grid-cols-2 gap-3 flex-shrink-0 md:grid-cols-1 md:gap-6 md:h-full md:grid-rows-2">
                     <div className="bg-green-50 p-4 rounded-2xl border border-green-100 flex flex-col items-center justify-center md:p-8 md:shadow-sm h-full">
                       <span className="text-xs font-bold text-green-600 uppercase md:text-sm md:tracking-wider">Average Score</span>
-                      <p className="text-2xl font-extrabold text-gray-900 mt-1 md:text-5xl md:mt-3">7.9</p>
+                      <p className="text-2xl font-extrabold text-gray-900 mt-1 md:text-5xl md:mt-3">
+                        {monthlyLoading ? '...' : monthlyStats.averageScore.toFixed(1)}
+                      </p>
                     </div>
                     <div className="bg-blue-50 p-4 rounded-2xl border border-blue-100 flex flex-col items-center justify-center md:p-8 md:shadow-sm h-full">
                       <span className="text-xs font-bold text-blue-600 uppercase md:text-sm md:tracking-wider">Total Hours</span>
-                      <p className="text-2xl font-extrabold text-gray-900 mt-1 md:text-5xl md:mt-3">12h</p>
+                      <p className="text-2xl font-extrabold text-gray-900 mt-1 md:text-5xl md:mt-3">
+                        {monthlyLoading ? '...' : `${monthlyStats.totalHours}h`}
+                      </p>
                     </div>
                   </div>
 

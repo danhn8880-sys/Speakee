@@ -120,6 +120,18 @@ class SessionWithDetailsResponse(BaseModel):
     completed_tasks: Optional[List[str]] = None
 
 
+class TrackingPoint(BaseModel):
+    label: str  # e.g., "08:00", "2024-01-14", "January"
+    count: int
+    total_duration: float  # in minutes
+
+
+class TrackingResponse(BaseModel):
+    total_sessions: int
+    total_duration: float  # in minutes
+    chart_data: List[TrackingPoint]
+
+
 class StreakMonthResponse(BaseModel):
     month: str  # Format: YYYY-MM
     streak_count: int
