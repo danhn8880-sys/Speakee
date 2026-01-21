@@ -120,18 +120,6 @@ class SessionWithDetailsResponse(BaseModel):
     completed_tasks: Optional[List[str]] = None
 
 
-class TrackingPoint(BaseModel):
-    label: str  # e.g., "08:00", "2024-01-14", "January"
-    count: int
-    total_duration: float  # in minutes
-
-
-class TrackingResponse(BaseModel):
-    total_sessions: int
-    total_duration: float  # in minutes
-    chart_data: List[TrackingPoint]
-
-
 class StreakMonthResponse(BaseModel):
     month: str  # Format: YYYY-MM
     streak_count: int
@@ -145,3 +133,24 @@ class StreakResponse(BaseModel):
     month: int
     year: int
     streak_count: int
+
+
+class CountTaskResponse(BaseModel):
+    count: int
+
+
+class DurationSessionResponse(BaseModel):
+    total_duration: float  # minutes
+
+
+class SessionSimpleStatsResponse(BaseModel):
+    id: int
+    start_time: Optional[datetime]
+    duration: float
+    completed_tasks_count: int
+    scenario_name: Optional[str] = None
+    total_tasks_count: int = 0
+
+
+class DailySessionListResponse(BaseModel):
+    sessions: List[SessionSimpleStatsResponse]
