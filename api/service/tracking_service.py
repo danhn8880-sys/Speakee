@@ -22,9 +22,7 @@ from module.database.postgre.repository import (
 def _get_user_id(auth_id: int) -> int:
     user_id = user_repository.get_user_id_by_auth_id(auth_id)
     if not user_id:
-        return MessageResponse(
-            status_code=404, is_successful=False, data="User not found"
-        )
+        raise HTTPException(status_code=404, detail="User not found")
     return user_id
 
 
@@ -43,6 +41,29 @@ def get_monthly_streaks(auth_id: int, month: int, year: int) -> StreakResponse:
         if not user_id:
             raise HTTPException(status_code=404, detail="User not found")
 
+def get_tracking_by_day(auth_id: int, target_date: date) -> TrackingResponse:
+    user_id = _get_user_id(auth_id)
+
+    # Range: Target date 00:00 to 23:59
+    start_of_day = datetime.combine(target_date, time.min)
+    end_of_day = datetime.combine(target_date, time.max)
+
+    sessions = session_repository.get_sessions_by_time_range(
+        user_id, start_of_day, end_of_day
+    )
+
+    # Initialize buckets for 24 hours
+    buckets: Dict[int, TrackingPoint] = {
+        h: TrackingPoint(label=f"{h:02}:00", count=0, total_duration=0.0)
+        for h in range(24)
+    }
+
+    total_sessions = 0
+    total_duration = 0.0
+
+    for session in sessions:
+        if not session.start_time:
+            continue
         # Define time range for the given month and year
         start_time = datetime(year, month, 1)
         last_day = calendar.monthrange(year, month)[1]
@@ -61,6 +82,21 @@ def get_monthly_streaks(auth_id: int, month: int, year: int) -> StreakResponse:
 
         return StreakResponse(month=month, year=year, streak_count=len(unique_days))
 
+    return TrackingResponse(
+        total_sessions=total_sessions,
+        total_duration=round(total_duration, 2),
+        chart_data=list(buckets.values()),
+    )
+
+
+def get_tracking_by_week(auth_id: int, target_date: date) -> TrackingResponse:
+    user_id = _get_user_id(auth_id)
+    # Range: Start of week (Monday) to End of week (Sunday) containing target_date
+    start_of_week = target_date - timedelta(days=target_date.weekday())
+    end_of_week = start_of_week + timedelta(days=6)
+
+    start_dt = datetime.combine(start_of_week, time.min)
+    end_dt = datetime.combine(end_of_week, time.max)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
 
@@ -82,6 +118,17 @@ def get_completed_tasks_count(auth_id: int, target_date: date) -> MessageRespons
         tasks = session.completed_tasks or []
         total_tasks += len(tasks)
 
+    return TrackingResponse(
+        total_sessions=total_sessions,
+        total_duration=round(total_duration, 2),
+        chart_data=list(buckets.values()),
+    )
+
+
+def get_tracking_by_month(auth_id: int, month: int, year: int) -> TrackingResponse:
+    user_id = _get_user_id(auth_id)
+    # Range: 1st of month to last day of month
+    _, day_count = calendar.monthrange(year, month)
     return MessageResponse(
         status_code=200,
         is_successful=True,
@@ -106,6 +153,18 @@ def get_total_duration(auth_id: int, target_date: date) -> MessageResponse:
         if session.start_time:
             total_duration += _calculate_duration(session)
 
+    return TrackingResponse(
+        total_sessions=total_sessions,
+        total_duration=round(total_duration, 2),
+        chart_data=list(buckets.values()),
+    )
+
+
+def get_tracking_by_year(auth_id: int, year: int) -> TrackingResponse:
+    user_id = _get_user_id(auth_id)
+    # Range: Jan 1st to Dec 31st
+    start_of_year = datetime(year, 1, 1, 0, 0, 0)
+    end_of_year = datetime(year, 12, 31, 23, 59, 59, 999999)
     return MessageResponse(
         status_code=200,
         is_successful=True,
@@ -147,6 +206,10 @@ def get_sessions_list_by_date(auth_id: int, target_date: date) -> MessageRespons
             )
         )
 
+    return TrackingResponse(
+        total_sessions=total_sessions,
+        total_duration=round(total_duration, 2),
+        chart_data=list(buckets.values()),
     return MessageResponse(
         status_code=200,
         is_successful=True,
