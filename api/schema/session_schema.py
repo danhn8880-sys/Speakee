@@ -135,14 +135,6 @@ class StreakResponse(BaseModel):
     streak_count: int
 
 
-class CountTaskResponse(BaseModel):
-    count: int
-
-
-class DurationSessionResponse(BaseModel):
-    total_duration: float  # minutes
-
-
 class SessionSimpleStatsResponse(BaseModel):
     id: int
     start_time: Optional[datetime]
@@ -152,7 +144,10 @@ class SessionSimpleStatsResponse(BaseModel):
     total_tasks_count: int = 0
 
 
-class DailySessionListResponse(BaseModel):
+class DailySummaryResponse(BaseModel):
+    date: date
+    total_tasks_count: int
+    total_duration_minutes: float
     sessions: List[SessionSimpleStatsResponse]
 
 
@@ -197,3 +192,24 @@ class MonthlySummaryResponse(BaseModel):
     daily_stats: List[DailyTaskStat]
     total_duration_hours: float
     average_monthly_score: float
+
+
+class DailyWeeklyStats(BaseModel):
+    date: date
+    day_name: str
+    task_count: int
+    fluency: float = 0.0
+    vocabulary: float = 0.0
+    pronunciation: float = 0.0
+    accuracy: float = 0.0
+    development: float = 0.0
+    overall: float = 0.0
+    session_count: int = 0
+
+
+class WeeklySummaryResponse(BaseModel):
+    week_start: date
+    week_end: date
+    daily_stats: List[DailyWeeklyStats]
+    total_tasks_week: int
+    average_overall_week: float

@@ -60,6 +60,10 @@ def get_all_scenarios(request: Request, offset: int = 1, limit: int = 10):
     return scenario_service.get_all_scenarios(request.state.auth_id, offset, limit)
 
 
+@router.get("/types", response_model=MessageResponse)
+def get_all_types():
+    return scenario_service.get_all_scenario_types()
+
 @router.get("/{id}", response_model=MessageResponse)
 def get_scenario(id: int, request: Request):
     return scenario_service.get_scenario(id, request.state.auth_id)
@@ -67,10 +71,6 @@ def get_scenario(id: int, request: Request):
 @router.get("/bytype/{type_id}", response_model=MessageResponse)
 def get_scenarios_by_type(type_id: int, offset: int = 1, limit: int = 10):
     return scenario_service.get_scenarios_by_type(type_id, offset, limit)
-
-@router.get("/types", response_model=MessageResponse)
-def get_all_types():
-    return scenario_service.get_all_scenario_types()
 
 @router.put("/{id}", response_model=MessageResponse)
 async def update_scenario(

@@ -2,6 +2,7 @@
 from fastapi_sqlalchemy import db
 from ..tables import Scenario, Session, ScenarioType
 import json
+from typing import Optional
 from sqlalchemy import desc
 
 
