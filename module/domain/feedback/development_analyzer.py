@@ -9,6 +9,10 @@ from pydantic import BaseModel
 from loguru import logger
 from module.domain.agent.agent import Agent
 from module.schema.feedback import DevelopmentFeedback, VocabularyDetail
+from module.domain.feedback.prompts import (
+    DEVELOPMENT_SYSTEM_PROMPT,
+    construct_development_user_prompt
+)
 
 
 class DevelopmentAnalysisResult(BaseModel):
@@ -62,8 +66,8 @@ class DevelopmentAnalyzer:
             if conversation_history:
                 logger.info(f"   With conversation context: {len(conversation_history)} previous turns")
             
-            system_prompt = self._get_system_prompt()
-            user_prompt = self._get_user_prompt(user_text, ai_text, context, conversation_history)
+            system_prompt = DEVELOPMENT_SYSTEM_PROMPT
+            user_prompt = construct_development_user_prompt(user_text, ai_text, context, conversation_history)
             
             # Call LLM với structured output
             result = await self.llm_client.generate(

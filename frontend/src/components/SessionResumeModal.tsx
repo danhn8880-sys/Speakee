@@ -22,10 +22,20 @@ export default function SessionResumeModal({
 }: SessionResumeModalProps) {
   const formatTime = (dateStr: string) => {
     const date = new Date(dateStr);
-    return date.toLocaleTimeString('vi-VN', { 
-      hour: '2-digit', 
-      minute: '2-digit' 
-    });
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+
+    if (diffMins < 1) {
+      return 'vừa xong';
+    } else if (diffMins < 60) {
+      return `${diffMins} phút trước`;
+    } else {
+      return date.toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
   };
 
   return (
@@ -62,18 +72,18 @@ export default function SessionResumeModal({
                   <Clock className="w-5 h-5 text-blue-400" />
                   Tiếp tục phiên trước?
                 </Dialog.Title>
-                
+
                 <div className="mt-4">
                   <p className="text-sm text-slate-300">
                     Bạn có một phiên học chưa hoàn thành. Bạn muốn tiếp tục hay bắt đầu phiên mới?
                   </p>
-                  
+
                   {resumeInfo && (
                     <div className="mt-3 p-3 bg-slate-700/50 rounded-lg border border-slate-600">
                       <div className="flex items-center gap-2 text-sm text-slate-400">
                         <Clock className="w-4 h-4" />
                         <span>
-                          Hoạt động lần cuối: {formatTime(resumeInfo.last_active)}
+                          Hoạt động lần cuối: {formatTime(resumeInfo.end_time)}
                         </span>
                       </div>
                     </div>

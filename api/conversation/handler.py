@@ -164,6 +164,9 @@ class ConversationHandler:
                     )
                 )
 
+            # Update session end_time on every user interaction
+            asyncio.create_task(self._update_session_end_time())
+
             # 2. Multi-Agent Streaming - Generate response và TTS song song
             Logger.info("Generating AI response with streaming multi-agent...")
             await self._send_text_chunk({"type": "status", "content": "Thinking..."})
@@ -460,6 +463,21 @@ class ConversationHandler:
             Logger.info(f"📤 Sent Celery task {task.id} for session {self.session_id}")
         except Exception as e:
             Logger.exception(f"Failed to send Celery task: {e}")
+
+    async def _update_session_end_time(self):
+        """Update session end_time timestamp (fire-and-forget)"""
+        if not self.session_id:
+            return
+        try:
+            from fastapi_sqlalchemy import db
+            from module.database.postgre.repository import session_repository
+
+            # Need to create db context since we're outside request scope
+            with db():
+                session_repository.update_end_time(self.session_id)
+            Logger.debug(f"Updated end_time for session {self.session_id}")
+        except Exception as e:
+            Logger.error(f"Failed to update session end_time: {e}")
 
     async def cleanup(self):
         Logger.info("ConversationHandler cleaned up")

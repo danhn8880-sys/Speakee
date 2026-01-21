@@ -1,41 +1,42 @@
 import { NavLink } from 'react-router-dom';
 import toast from 'react-hot-toast';
 
-import { 
-  HomeIcon as HomeOutline, 
-  SparklesIcon as SparklesOutline, 
-  GlobeAltIcon as GlobeOutline, 
-  HeartIcon as HeartOutline, 
-  PencilSquareIcon as MyScenariosOutline 
+import {
+  HomeIcon as HomeOutline,
+  PencilSquareIcon as MyScenariosOutline,
+  ChartBarIcon as ChartOutline,
+  CalendarDaysIcon as CalendarOutline
 } from '@heroicons/react/24/outline';
-import { 
-  HomeIcon as HomeSolid, 
-  SparklesIcon as SparklesSolid, 
-  GlobeAltIcon as GlobeSolid, 
-  HeartIcon as HeartSolid, 
-  PencilSquareIcon as MyScenariosSolid
+import {
+  HomeIcon as HomeSolid,
+  PencilSquareIcon as MyScenariosSolid,
+  ChartBarIcon as ChartSolid,
+  CalendarDaysIcon as CalendarSolid
 } from '@heroicons/react/24/solid';
 
 const navigation = [
   { name: 'Trang chủ', href: '/', iconOutline: HomeOutline, iconSolid: HomeSolid, inDevelopment: false },
-  { name: 'Lộ trình', href: '/learning-path', iconOutline: SparklesOutline, iconSolid: SparklesSolid, inDevelopment: true },
-  
-  { 
-    name: 'Kịch bản', 
-    href: '/my-scenarios', 
-    iconOutline: MyScenariosOutline, 
-    iconSolid: MyScenariosSolid, 
-    inDevelopment: false 
+  {
+    name: 'Kịch bản',
+    href: '/my-scenarios',
+    iconOutline: MyScenariosOutline,
+    iconSolid: MyScenariosSolid,
+    inDevelopment: false
   },
-
-  { 
-    name: 'Hiệu suất', // Bạn có thể đổi tên 'Vai trò' thành 'Hiệu suất' cho giống Desktop
-    href: '/diary', 
-    iconOutline: GlobeOutline, 
-    iconSolid: GlobeSolid, 
-    inDevelopment: false // <--- QUAN TRỌNG: Sửa thành false để kích hoạt chuyển trang
+  {
+    name: 'Hiệu suất',
+    href: '/diary',
+    iconOutline: ChartOutline,
+    iconSolid: ChartSolid,
+    inDevelopment: false
   },
-  { name: 'Yêu thích', href: '/favorites', iconOutline: HeartOutline, iconSolid: HeartSolid, inDevelopment: true },
+  {
+    name: 'Lịch sử',
+    href: '/history',
+    iconOutline: CalendarOutline,
+    iconSolid: CalendarSolid,
+    inDevelopment: false
+  },
 ];
 
 interface BottomTabBarProps {
@@ -49,8 +50,8 @@ export default function BottomTabBar({ isVisible }: BottomTabBarProps) {
       icon: 'ℹ️',
       duration: 2000,
       style: {
-        background: '#FFEDD5', 
-        color: '#9A3412',      
+        background: '#FFEDD5',
+        color: '#9A3412',
         borderRadius: '8px',
         boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
         padding: '8px 16px',
@@ -59,7 +60,7 @@ export default function BottomTabBar({ isVisible }: BottomTabBarProps) {
     });
   };
 
-  const commonButtonClass = "flex items-center justify-center w-1/5 h-full"; 
+  const commonButtonClass = "flex items-center justify-center w-1/4 h-full";
   const activeIconClass = "h-6 w-6 text-gray-900";
   const inactiveIconClass = "h-6 w-6 text-gray-500 hover:text-gray-700";
 
@@ -75,17 +76,17 @@ export default function BottomTabBar({ isVisible }: BottomTabBarProps) {
         ${isVisible ? 'translate-y-0' : 'translate-y-full'}
       `}
     >
-      
-      <div 
+
+      <div
         className="flex justify-around items-center max-w-lg mx-auto h-12"
       >
         {navigation.map((item) => (
-          
+
           item.inDevelopment ? (
             <button
               key={item.name}
               onClick={handleToastClick}
-              className={`${commonButtonClass}`} 
+              className={`${commonButtonClass}`}
               aria-label={item.name}
             >
               <item.iconOutline className={inactiveIconClass} />
@@ -95,12 +96,12 @@ export default function BottomTabBar({ isVisible }: BottomTabBarProps) {
               key={item.name}
               to={item.href}
               end={item.href === '/'}
-              className={`${commonButtonClass}`} 
+              className={`${commonButtonClass}`}
               aria-label={item.name}
             >
               {({ isActive }) => (
-                isActive 
-                  ? <item.iconSolid className={activeIconClass} /> 
+                isActive
+                  ? <item.iconSolid className={activeIconClass} />
                   : <item.iconOutline className={inactiveIconClass} />
               )}
             </NavLink>

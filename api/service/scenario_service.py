@@ -238,10 +238,12 @@ def get_user_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
 
-def get_system_scenarios(offset: int = 1, limit: int = 10):
+def get_system_scenarios(
+    offset: int = 1, limit: int = 10, search: Optional[str] = None
+):
     try:
         skip = (offset - 1) * limit
-        data = scenario_repository.get_system_scenarios(skip, limit)
+        data = scenario_repository.get_system_scenarios(skip, limit, search)
 
         paginated_data = _format_paginated_data(data, offset, limit)
         data = paginated_data.get("items")

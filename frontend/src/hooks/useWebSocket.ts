@@ -24,6 +24,7 @@ interface UseWebSocketReturn {
     connect: () => Promise<void>;
     disconnect: () => void;
     startConversation: () => Promise<void>;
+    setMessages: (messages: Message[]) => void;
 }
 
 export function useWebSocket({
@@ -509,6 +510,11 @@ export function useWebSocket({
 
     // Auto-connect
     useEffect(() => {
+        if (!sessionId) {
+            setMessages([]);
+            return;
+        }
+
         if (autoConnect && sessionId) {
             connect();
         }
@@ -528,6 +534,7 @@ export function useWebSocket({
         connect,
         disconnect,
         startConversation,
+        setMessages,
     };
 }
 
