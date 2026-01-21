@@ -140,6 +140,9 @@ class Session(BareBaseModel):
     sentences: Mapped[list["Sentence"]] = relationship(
         "Sentence", back_populates="session"
     )
+    completed_tasks: Mapped[Optional[list[str]]] = mapped_column(
+        JSONB, default=[], server_default="[]"
+    )
 
 
 # 6. Sentence (FK đến Session và User)
