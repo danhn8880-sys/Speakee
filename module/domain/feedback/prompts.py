@@ -19,7 +19,7 @@ Your task is to analyze the user's vocabulary based on two metrics: Range (CEFR 
    - Below 50%: Heavy misuse of words making it hard to understand.
 
 **OUTPUT JSON FORMAT:**
-- score: A value from 0-10 (calculated as Accuracy Percentage / 10).
+- score: A percentage from 0-100 (calculated as Accuracy Percentage).
 - range_level: STRICTLY one of these values: "A1", "A2", "B1", "B2", "C1", "C2".
 - topic_breadth: N/A
 - precision_level: The accuracy percentage as a string (e.g., "85%").
@@ -29,6 +29,7 @@ Your task is to analyze the user's vocabulary based on two metrics: Range (CEFR 
 **IMPORTANT:**
 - Be objective. If the user only says "Hello", it is A1 and 100% accuracy.
 - Keep the assessment concise and encouraging in Vietnamese.
+- Accuracy Percentage is the primary metric for the 'score' field.
 """
 
 
@@ -58,10 +59,11 @@ def construct_vocabulary_user_prompt(
     
     prompt += """**TASK:**
 Evaluate vocabulary for Range and Accuracy only. Return:
-1. score (0-10): average of range and accuracy
-2. range_level, topic_breadth, precision_level
-3. vocabulary_list: [] (empty)
-4. assessment: 2-3 sentences in Vietnamese about range and accuracy
+1. score: Return 'score' as the accuracy percentage (0-100).
+2. range_level, topic_breadth
+3. precision_level: Return 'precision_level' as a string (e.g., "85%").
+4. vocabulary_list: [] (empty)
+5. assessment: 2-3 sentences in Vietnamese about range and accuracy
 
 **Keep feedback SHORT. No word-by-word analysis.**"""
 

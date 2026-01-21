@@ -17,10 +17,10 @@ from module.domain.feedback.prompts import (
 
 class VocabularyAnalysisResult(BaseModel):
     """Kết quả phân tích từ vựng mới theo yêu cầu"""
-    score: float  # Điểm tổng quát (0-10)
+    score: float  # Điểm tổng quát (theo %)
     range_level: str = Field(description="CEFR level: A1, A2, B1, B2, C1, hoặc C2")
     topic_breadth: str  # "no_response", "basic_facts", "simple_facts", "diverse_facts", "very_diverse"
-    precision_level: str  # "very_low", "low", "moderate", "high", "very_high"
+    precision_level: str = Field(description="Accuracy percentage string, e.g., '85%'")
     vocabulary_list: List[Dict[str, str]]  # [{"word": "...", "level": "...", "context": "..."}]
     assessment: str  # Đánh giá chi tiết bằng tiếng Việt
 
@@ -75,12 +75,12 @@ class VocabularyAnalyzer:
                 response_schema=VocabularyAnalysisResult
             )
             
-            # VALIDATION: Ensure score is 0-10
-            if result.score < 0 or result.score > 10:
-                logger.warning(f"⚠️  LLM returned invalid score: {result.score}. Clamping to 0-10 range.")
-                result.score = max(0, min(10, result.score))
+            # VALIDATION: Ensure score is 0-100
+            if result.score < 0 or result.score > 100:
+                logger.warning(f"⚠️  LLM returned invalid score: {result.score}. Clamping to 0-100 range.")
+                result.score = max(0, min(100, result.score))
             
-            score = round(result.score, 2)  # Keep on 0-10 scale
+            score = round(result.score, 2)  # Keep on 0-100 scale
             
             # Convert vocabulary_list to VocabularyDetail objects
             vocabulary_used = [
@@ -92,7 +92,7 @@ class VocabularyAnalyzer:
                 for v in result.vocabulary_list
             ]
             
-            logger.info(f"✅ Vocabulary analysis: score={score:.1f}/10, range={result.range_level}")
+            logger.info(f"✅ Vocab Result: Level={result.range_level}, Accuracy={result.score}")
             
             return VocabularyFeedback(
                 score=score,
@@ -122,7 +122,7 @@ class VocabularyAnalyzer:
 async def _demo():
     analyzer = VocabularyAnalyzer()
     feedback = await analyzer.analyze(
-        user_text="I really enjoy reading science fiction books because they expand my imagination.",
+        user_text="One might argue that the inexorable rise of artificial intelligence will inevitably lead to a paradigm shift in how we perceive human creativity",
         context="Talking about hobbies"
     )
     print(feedback)
