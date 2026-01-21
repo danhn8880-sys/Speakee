@@ -152,15 +152,27 @@ class PronunciationMixin:
             # Build reference phoneme list and word map
             ref_list_ipa = []
             word_map = {}
+            word_locations = []
             current_idx = 0
 
             for word, phonemes in ipa_data_from_llm.items():
+                start_index = current_idx
                 indices = []
                 for p in phonemes:
                     ref_list_ipa.append(p)
                     indices.append(current_idx)
                     current_idx += 1
-                word_map[word.upper()] = indices
+                
+                end_index = current_idx
+                word_upper = word.upper()
+                word_map[word_upper] = indices
+                
+                word_locations.append({
+                    "word": word_upper,
+                    "start_index": start_index,
+                    "end_index": end_index,
+                    "phonemes": phonemes
+                })
 
             logger.info(f"✓ Reference IPA: {ref_list_ipa}")
             logger.info(f"✓ Word map: {word_map}")
@@ -172,7 +184,7 @@ class PronunciationMixin:
 
             # STEP 4: Scoring & Formatting
             logger.info("STEP 4: Calculate score and format errors")
-            result = format_errors_and_score(errors, word_map, ref_list_ipa)
+            result = format_errors_and_score(errors, word_locations, ref_list_ipa)
 
             logger.info(
                 f"✓ Assessment complete: {result['status']}, score={result['overall_score']}"
@@ -209,7 +221,7 @@ class PronunciationMixin:
                         else:
                             # Generate TTS audio
                             try:
-                                audio_bytes = await self.get_speech_from_word(word)
+                                audio_bytes = await self.get_speech_from_word(word_lower)
 
                                 # Save temp file
                                 with open(temp_audio_path, "wb") as f:
@@ -245,7 +257,7 @@ class PronunciationMixin:
                 success=(result["status"] != "error"),
                 status=result["status"],
                 message=result["message"],
-                errors=result.get("errors", {}),
+                errors={"words": result.get("words", [])},
                 overall_score=result.get("overall_score", 0.0),
                 audio_urls=audio_urls,
             )
