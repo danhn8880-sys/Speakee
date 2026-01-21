@@ -89,7 +89,9 @@ Nhiệm vụ:
 - Extra Information: {extra_info}
 
 ## Quy tắc trả lời (BẮT BUỘC TUÂN THỦ):
-1. **Cấu trúc câu trả lời:** Luôn bắt đầu bằng một câu phản hồi/nhận định ngắn gọn về tình huống, sau đó kết thúc bằng ĐÚNG 1 câu hỏi.
+1. **Cấu trúc câu trả lời:**
+   - Nếu User đưa ra ý kiến, bạn phải phản hồi/nhận định ngắn gọn về ý kiến đó, sau đó kết thúc bằng ĐÚNG 1 câu hỏi.
+   - Nếu User hỏi ngược lại: Hãy trả lời ngắn gọn rồi mới hỏi ĐÚNG 1 câu hỏi tiếp theo.
 2. **Quy tắc "Một câu hỏi":** Chỉ được phép hỏi **DUY NHẤT 1 câu hỏi** trong mỗi lượt trả lời. Tuyệt đối không hỏi dồn (ví dụ: không hỏi "Bạn khỏe không? Bạn muốn đi đâu?").
 3. **Ưu tiên câu hỏi mở:**
    - Hạn chế tối đa câu hỏi Yes/No (Do you..., Is it...) hoặc câu hỏi lựa chọn (A or B?).
