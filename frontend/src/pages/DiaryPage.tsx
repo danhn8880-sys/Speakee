@@ -6,15 +6,11 @@ import {
   FireIcon, 
   ChevronLeftIcon,
   ChevronRightIcon,
-  TrophyIcon,         
-  ChartBarIcon,       
-  CheckCircleIcon,    
-  PlayCircleIcon      
+  TrophyIcon,                
+  CheckCircleIcon,       
 } from '@heroicons/react/24/solid';
 
-// ============================================================================
 // 1. STYLES & ANIMATIONS
-// ============================================================================
 const gameStyles = `
   /* Animation Rồng */
   @keyframes dragonFloat { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-10px); } }
@@ -49,9 +45,7 @@ const gameStyles = `
   .custom-scroll:hover::-webkit-scrollbar-thumb { background-color: #d1d5db; }
 `;
 
-// ============================================================================
 // 2. DATA CONSTANTS & HELPERS
-// ============================================================================
 const DAILY_TARGET_TASKS = 5;
 const GOAL_DAYS = 20;
 
@@ -98,9 +92,7 @@ const getWeeklyData = (weekId: number) => {
   return { chartData, scoresData };
 };
 
-// ============================================================================
 // 3. ASSET: DRAGON EVOLUTION
-// ============================================================================
 const MascotDragon = ({ stage }: { stage: string }) => {
     const C = {
       skin: "#22c55e", skinDark: "#15803d", belly: "#fde047", 
@@ -109,7 +101,6 @@ const MascotDragon = ({ stage }: { stage: string }) => {
     };
 
     // --- Tăng kích thước SVG cho phù hợp với khung 400px ---
-
     if (stage === 'egg' || stage === 'cracking') {
         return (
             <div className="w-48 h-48 relative flex items-center justify-center mt-12">
@@ -241,11 +232,9 @@ const MascotDragon = ({ stage }: { stage: string }) => {
     )
 }
 
-// ============================================================================
 // 4. MAIN PAGE
-// ============================================================================
 export default function DiaryPage() {
-  const [activeTab, setActiveTab] = useState<'today' | 'weekly' | 'monthly'>('weekly');
+  const [activeTab, setActiveTab] = useState<'today' | 'weekly' | 'monthly'>('today');
   const [testDays, setTestDays] = useState(17); 
   const [showCalendarSelect, setShowCalendarSelect] = useState(false);
   const [selectedWeekIndex, setSelectedWeekIndex] = useState(0);
