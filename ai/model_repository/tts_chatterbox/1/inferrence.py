@@ -24,7 +24,7 @@ class ChatterboxInference():
                 text,
                 audio_prompt_path=None,   # clone từ voice mẫu (tùy chọn)
                 exaggeration=0.5,         # mức độ biểu cảm (emotion intensity)
-                cfg_weight=0.2          # mức độ giữ giọng reference (guidance strength)
+                cfg_weight=0.1          # mức độ giữ giọng reference (guidance strength)
             )
             end_time = time.time()
             logger.info(f"Generation completed in {end_time - start_time:.2f} seconds")
