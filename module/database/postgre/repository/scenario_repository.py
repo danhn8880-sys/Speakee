@@ -1,6 +1,6 @@
-from typing import Optional
+
 from fastapi_sqlalchemy import db
-from ..tables import Scenario, Session
+from ..tables import Scenario, Session, ScenarioType
 import json
 from sqlalchemy import desc
 
@@ -14,6 +14,10 @@ def create_scenario(data: Scenario):
     except Exception as e:
         db.session.rollback()
         raise
+
+
+def get_all_scenario_types():
+    return db.session.query(ScenarioType).all()
 
 
 def get_all_scenarios(user_id: int, skip: int = 1, limit: int = 10):
@@ -91,6 +95,7 @@ def get_scenario(id: int):
     return db.session.query(Scenario).filter(Scenario.id == id).one_or_none()
 
 
+
 def delete_scenario(id: int):
     try:
         result = db.session.query(Scenario).filter(Scenario.id == id).delete()
@@ -99,6 +104,17 @@ def delete_scenario(id: int):
     except Exception as e:
         db.session.rollback()
         raise
+
+
+def get_scenarios_by_type(type_id: int, skip: int = 0, limit: int = 10):
+    return (
+        db.session.query(Scenario)
+        .filter(Scenario.type_id == type_id)
+        .order_by(desc(Scenario.id))
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
 
 
 def get_scenario_by_session_id(session_id: int):
