@@ -150,3 +150,45 @@ def get_user_session_dates(user_id: int):
         db.session.query(Session.start_time).filter(Session.user_id == user_id).all()
     )
     return [r[0] for r in results if r[0]]
+
+
+def add_completed_tasks(session_id: int, new_tasks: list[str]) -> bool:
+    """
+    Thêm các task mới vào danh sách completed_tasks của session.
+    Merge với existing tasks để tránh duplicate.
+
+    Args:
+        session_id: ID của session
+        new_tasks: Danh sách các task mới cần thêm
+
+    Returns:
+        True nếu update thành công, False nếu thất bại
+    """
+    if not new_tasks:
+        return True
+
+    try:
+        session = db.session.query(Session).filter(Session.id == session_id).first()
+        if not session:
+            return False
+
+        # Merge existing tasks với new tasks
+        existing_tasks = session.completed_tasks or []
+        updated_tasks = list(set(existing_tasks + new_tasks))
+
+        result = (
+            db.session.query(Session)
+            .filter(Session.id == session_id)
+            .update({Session.completed_tasks: updated_tasks})
+        )
+        db.session.commit()
+        return result > 0
+    except Exception as e:
+        db.session.rollback()
+        raise
+
+
+def get_completed_tasks(session_id: int) -> list[str]:
+    """Lấy danh sách completed_tasks của session"""
+    session = db.session.query(Session).filter(Session.id == session_id).first()
+    return session.completed_tasks if session and session.completed_tasks else []

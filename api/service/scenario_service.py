@@ -156,7 +156,7 @@ async def create_scenario(
         result = scenario_repository.create_scenario(scenario)
 
         if result:
-            scenario_response = ScenarioResponse.model_validate(result.__dict__)
+            scenario_response = ScenarioResponse.model_validate(result)
             return MessageResponse(
                 status_code=200, is_successful=True, data=scenario_response.model_dump()
             )
@@ -301,12 +301,12 @@ def get_scenario(id: int, auth_id: int):
                 status_code=404, is_successful=False, data="User not found"
             )
         data = scenario_repository.get_scenario(id)
-        if (not data) or (data.user_id not in [0, user_id]):
+        if (not data) or (data.user_id not in [0, 1, user_id]):
             return MessageResponse(
                 status_code=404, is_successful=False, data="Not found any scenarios"
             )
 
-        scenario = ScenarioResponse.model_validate(data.__dict__)
+        scenario = ScenarioResponse.model_validate(data)
         return MessageResponse(
             status_code=200, is_successful=True, data=scenario.model_dump()
         )

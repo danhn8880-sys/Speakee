@@ -15,6 +15,10 @@ import {
     MicrophoneIcon,
     ChevronUpIcon,
     ChevronDownIcon,
+    CheckCircleIcon,
+    SparklesIcon,
+    UserIcon,
+    ChatBubbleLeftRightIcon,
 } from "@heroicons/react/24/solid";
 
 // import { mockScenarios, Scenario } from "@/data/scenarios";
@@ -150,6 +154,9 @@ export default function ScenarioPage() {
         disconnect,
         startConversation,
         setMessages,
+        completedTasks,
+        expectedTasks,
+        scenarioData,
     } = useWebSocket({
         sessionId,
         scenarioId,
@@ -337,27 +344,66 @@ export default function ScenarioPage() {
                 <div className="flex flex-col flex-1 bg-white md:rounded-2xl md:shadow-lg md:overflow-hidden md:relative">
                     {/* Overlay "Bắt đầu" khi WebSocket connected và chưa bấm "Bắt đầu" */}
                     {isReadyToStart && !isConversationStarting && (
-                        <div className="absolute inset-0 z-50 flex items-center justify-center bg-white/95 backdrop-blur-sm">
-                            <div className="flex flex-col items-center gap-6 p-8 text-center">
-                                <div className="flex items-center justify-center w-16 h-16 bg-green-100 rounded-full">
-                                    <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                    </svg>
+                        <div className="absolute inset-0 z-50 flex items-center justify-center bg-white/98 backdrop-blur-md overflow-y-auto">
+                            <div className="flex flex-col items-center max-w-2xl w-full gap-8 p-10 text-center animate-in fade-in zoom-in duration-500">
+                                <div className="flex items-center justify-center w-20 h-20 bg-gradient-to-br from-green-400 to-emerald-500 rounded-2xl shadow-lg transform -rotate-3">
+                                    <SparklesIcon className="w-10 h-10 text-white" />
                                 </div>
-                                <div>
-                                    <h3 className="mb-2 text-2xl font-bold text-gray-800">
-                                        Thiết lập kết nối xong
+
+                                <div className="space-y-4">
+                                    <h3 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 tracking-tight">
+                                        {scenarioData?.title || "Thiết lập hoàn tất"}
                                     </h3>
-                                    <p className="text-gray-600">
-                                        Session đã được thiết lập thành công
-                                    </p>
+
+                                    <div className="flex flex-wrap justify-center gap-3">
+                                        <div className="flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-700 rounded-full text-sm font-semibold border border-blue-100">
+                                            <UserIcon className="w-4 h-4" />
+                                            <span>Bạn: {scenarioData?.user_role}</span>
+                                        </div>
+                                        <div className="flex items-center gap-2 px-4 py-2 bg-purple-50 text-purple-700 rounded-full text-sm font-semibold border border-purple-100">
+                                            <SparklesIcon className="w-4 h-4" />
+                                            <span>AI: {scenarioData?.ai_role}</span>
+                                        </div>
+                                    </div>
+
+                                    {scenarioData?.extra_description && (
+                                        <div className="p-5 bg-gray-50/50 rounded-2xl border border-gray-100 mt-4 text-left">
+                                            <div className="flex items-center gap-2 mb-2 text-gray-500 text-xs font-bold uppercase tracking-wider">
+                                                <ChatBubbleLeftRightIcon className="w-3 h-3" />
+                                                Bối cảnh & Hướng dẫn
+                                            </div>
+                                            <p className="text-gray-600 text-sm leading-relaxed italic">
+                                                "{scenarioData.extra_description}"
+                                            </p>
+                                        </div>
+                                    )}
                                 </div>
-                                <button
-                                    onClick={handleStartConversation}
-                                    className="px-8 py-3 text-lg font-semibold text-white transition-all rounded-xl bg-gradient-to-r from-pink-500 to-orange-500 hover:from-pink-600 hover:to-orange-600 shadow-lg hover:shadow-xl transform hover:scale-105"
-                                >
-                                    Bắt đầu
-                                </button>
+
+                                <div className="space-y-6 w-full pt-4">
+                                    <div className="relative">
+                                        <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                                            <div className="w-full border-t border-gray-100"></div>
+                                        </div>
+                                        <div className="relative flex justify-center">
+                                            <span className="px-4 bg-white text-lg font-bold text-gray-900 border-2 border-green-500 rounded-full py-1">
+                                                Bạn đã sẵn sàng chưa?
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        onClick={handleStartConversation}
+                                        className="group relative w-full max-w-sm px-10 py-5 text-xl font-bold text-white transition-all overflow-hidden rounded-2xl bg-gradient-to-r from-pink-500 via-orange-500 to-yellow-500 hover:scale-[1.02] active:scale-[0.98] shadow-2xl hover:shadow-orange-200"
+                                    >
+                                        <span className="relative z-10 flex items-center justify-center gap-3">
+                                            Bắt đầu trò chuyện
+                                            <svg className="w-6 h-6 animate-bounce-x" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                            </svg>
+                                        </span>
+                                        <div className="absolute inset-0 bg-white/20 transform -translate-x-full group-hover:translate-x-full transition-transform duration-700"></div>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     )}
@@ -426,67 +472,105 @@ export default function ScenarioPage() {
                 </div>
 
                 {/* KHUNG PHẢI - SIDEBAR */}
-                <aside className="hidden md:flex md:flex-col md:w-80 lg:w-96 md:bg-white md:rounded-2xl md:shadow-lg md:p-6 md:overflow-y-auto">
-                    {/* Bộ tiêu đề "Gợi ý" */}
-
-                    <Transition
-                        show={isSidebarHintExpanded}
-                        enter="transition-all duration-300 ease-out"
-                        enterFrom="opacity-0 max-h-0"
-                        enterTo="opacity-100 max-h-[600px]"
-                        leave="transition-all duration-200 ease-in"
-                        leaveFrom="opacity-100 max-h-[600px]"
-                        leaveTo="opacity-0 max-h-0"
-                    >
-                        <div className="mb-4 -mt-4 overflow-hidden">
-                            <div className="pt-2 space-y-4">
-                                <div className="p-4 border border-gray-100 bg-gray-50 rounded-xl max-h-[60vh] overflow-y-auto">
-                                    <h4 className="mb-3 font-bold text-gray-900">
-                                        Gợi ý trả lời
-                                    </h4>
-                                    {latestSuggestion ? (
-                                        <div className="text-sm leading-relaxed text-gray-600">
-                                            <ReactMarkdown
-                                                remarkPlugins={[remarkGfm]}
-                                                components={{
-                                                    strong: ({ children }) => <span className="font-bold text-gray-900">{children}</span>,
-                                                    p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
-                                                    ul: ({ children }) => <ul className="pl-5 my-2 space-y-1 list-disc">{children}</ul>,
-                                                    li: ({ children }) => <li className="text-gray-700">{children}</li>,
-                                                }}
-                                            >
-                                                {latestSuggestion}
-                                            </ReactMarkdown>
-                                        </div>
-                                    ) : (
-                                        <p className="text-sm italic text-gray-500">
-                                            Chưa có gợi ý nào cho bước này.
-                                        </p>
-                                    )}
-                                </div>
+                <aside className="hidden md:flex md:flex-col md:w-96 lg:w-[28rem] md:bg-white md:rounded-2xl md:shadow-lg md:p-4 md:overflow-hidden">
+                    {/* Container cho cả 2 panel */}
+                    <div className="flex flex-col h-full gap-4">
+                        {/* Task Status Panel - 40% */}
+                        <div className="flex-[0.4] min-h-0 overflow-y-auto">
+                            <div className="p-4 border border-green-100 bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl h-full">
+                                <h4 className="mb-3 font-bold text-gray-900 flex items-center gap-2">
+                                    <CheckCircleIcon className="w-5 h-5 text-green-600" />
+                                    <span>Nhiệm vụ</span>
+                                    <span className="ml-auto text-sm font-medium text-green-600 bg-green-100 px-2 py-0.5 rounded-full">
+                                        {completedTasks.length}/{expectedTasks.length}
+                                    </span>
+                                </h4>
+                                {expectedTasks.length > 0 ? (
+                                    <ul className="space-y-2">
+                                        {expectedTasks.map((task, index) => {
+                                            const isCompleted = completedTasks.includes(task);
+                                            return (
+                                                <li key={index} className="flex items-start gap-2">
+                                                    {isCompleted ? (
+                                                        <CheckCircleIcon className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                                                    ) : (
+                                                        <div className="w-5 h-5 rounded-full border-2 border-gray-300 flex-shrink-0 mt-0.5" />
+                                                    )}
+                                                    <span className={`text-sm ${isCompleted ? "text-green-700 font-medium" : "text-gray-600"}`}>
+                                                        {task}
+                                                    </span>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                ) : (
+                                    <p className="text-sm italic text-gray-500">
+                                        Không có nhiệm vụ nào cho scenario này.
+                                    </p>
+                                )}
                             </div>
                         </div>
-                    </Transition>
 
-                    {/* Nút Xem gợi ý - Sát lên trên */}
-                    <button
-                        onClick={() => setIsSidebarHintExpanded(!isSidebarHintExpanded)}
-                        className="w-full flex items-center justify-center gap-2 px-3 py-2.5
-                      rounded-xl font-semibold text-white text-sm
-                      bg-gradient-to-r from-pink-400 via-orange-400 to-yellow-400
-                      hover:from-pink-500 hover:via-orange-500 hover:to-yellow-500
-                      transition-all shadow-md hover:shadow-lg"
-                    >
-                        <LightBulbIcon className="w-4 h-4" />
-                        <span>
-                            {isSidebarHintExpanded ? "Ẩn gợi ý" : "Xem gợi ý"}
-                        </span>
-                        {isSidebarHintExpanded ? (
-                            <ChevronUpIcon className="w-3.5 h-3.5" />
-                        ) : (
-                            <ChevronDownIcon className="w-3.5 h-3.5" />
-                        )}
-                    </button>
+                        {/* Suggestions Panel - 60% */}
+                        <div className="flex-[0.6] min-h-0 flex flex-col">
+                            {/* Nút Xem gợi ý - Đưa lên đầu */}
+                            <button
+                                onClick={() => setIsSidebarHintExpanded(!isSidebarHintExpanded)}
+                                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 mb-3
+                                  rounded-xl font-semibold text-white text-sm
+                                  bg-gradient-to-r from-pink-400 via-orange-400 to-yellow-400
+                                  hover:from-pink-500 hover:via-orange-500 hover:to-yellow-500
+                                  transition-all shadow-md hover:shadow-lg flex-shrink-0"
+                            >
+                                <LightBulbIcon className="w-4 h-4" />
+                                <span>
+                                    {isSidebarHintExpanded ? "Ẩn gợi ý" : "Xem gợi ý"}
+                                </span>
+                                {isSidebarHintExpanded ? (
+                                    <ChevronUpIcon className="w-3.5 h-3.5" />
+                                ) : (
+                                    <ChevronDownIcon className="w-3.5 h-3.5" />
+                                )}
+                            </button>
+
+                            <Transition
+                                show={isSidebarHintExpanded}
+                                enter="transition-all duration-300 ease-out"
+                                enterFrom="opacity-0 max-h-0"
+                                enterTo="opacity-100 max-h-[1000px]"
+                                leave="transition-all duration-200 ease-in"
+                                leaveFrom="opacity-100 max-h-[1000px]"
+                                leaveTo="opacity-0 max-h-0"
+                            >
+                                <div className="overflow-hidden">
+                                    <div className="p-4 border border-gray-100 bg-gray-50 rounded-xl max-h-[45vh] overflow-y-auto">
+                                        <h4 className="mb-3 font-bold text-gray-900">
+                                            Gợi ý trả lời
+                                        </h4>
+                                        {latestSuggestion ? (
+                                            <div className="text-sm leading-relaxed text-gray-600">
+                                                <ReactMarkdown
+                                                    remarkPlugins={[remarkGfm]}
+                                                    components={{
+                                                        strong: ({ children }) => <span className="font-bold text-gray-900">{children}</span>,
+                                                        p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+                                                        ul: ({ children }) => <ul className="pl-5 my-2 space-y-1 list-disc">{children}</ul>,
+                                                        li: ({ children }) => <li className="text-gray-700">{children}</li>,
+                                                    }}
+                                                >
+                                                    {latestSuggestion}
+                                                </ReactMarkdown>
+                                            </div>
+                                        ) : (
+                                            <p className="text-sm italic text-gray-500">
+                                                Chưa có gợi ý nào cho bước này.
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                            </Transition>
+                        </div>
+                    </div>
                 </aside>
 
                 {/* PLACEHOLDER + NÚT MICRO - Giữ layout ổn định */}
