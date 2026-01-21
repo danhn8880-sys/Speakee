@@ -4,9 +4,9 @@ max_batch_size: 8
 
 input [
   {
-    name: "input_features"
+    name: "audio_data"
     data_type: TYPE_FP32
-    dims: [ 80, 3000 ]
+    dims: [ -1 ]
   }
 ]
 
@@ -34,20 +34,7 @@ instance_group [
 ]
 
 # Model warmup
-model_warmup [
-  {
-    name: "warmup_sample"
-    batch_size: 1
-    inputs: {
-      key: "input_features"
-      value: {
-        data_type: TYPE_FP32
-        dims: [ 80, 3000 ]
-        zero_data: true
-      }
-    }
-  }
-]
+
 
 # NOTE: CUDA graphs temporarily disabled to isolate config issue
 # optimization {

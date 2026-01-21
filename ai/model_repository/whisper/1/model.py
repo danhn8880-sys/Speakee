@@ -2,7 +2,7 @@ import numpy as np
 import triton_python_backend_utils as pb_utils
 import torch
 import os
-from transformers import WhisperForConditionalGeneration, WhisperTokenizer
+from transformers import WhisperForConditionalGeneration, WhisperTokenizer, WhisperFeatureExtractor
 
 
 class TritonPythonModel:
@@ -27,6 +27,7 @@ class TritonPythonModel:
             pass
 
         self.tokenizer = WhisperTokenizer.from_pretrained(model_name)
+        self.feature_extractor = WhisperFeatureExtractor.from_pretrained(model_name)
         
         print(f"Whisper model loaded on {self.device}")
         print(f"Vocab size: {self.tokenizer.vocab_size}")
@@ -37,12 +38,17 @@ class TritonPythonModel:
         
         for request in requests:
             try:
-                # Get input features (mel spectrogram)
-                input_tensor = pb_utils.get_input_tensor_by_name(request, "input_features")
-                input_features = input_tensor.as_numpy()
+                # Get raw audio input
+                input_tensor = pb_utils.get_input_tensor_by_name(request, "audio_data")
+                audio_data = input_tensor.as_numpy().squeeze()
                 
-                # Convert to torch tensor and cast to model's dtype (e.g., float16)
-                input_features_torch = torch.from_numpy(input_features).to(self.device, dtype=self.model.dtype)
+                # Preprocess with feature extractor
+                # Note: WhisperFeatureExtractor expects raw audio at 16000Hz
+                inputs = self.feature_extractor(audio_data, sampling_rate=16000, return_tensors="pt")
+                input_features = inputs.input_features
+                
+                # Move to device and cast
+                input_features_torch = input_features.to(self.device, dtype=self.model.dtype)
                 
                 # Generate token IDs
                 with torch.no_grad():
