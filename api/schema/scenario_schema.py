@@ -19,3 +19,8 @@ class ScenarioRequest(BaseModel):
     user_role: str
     extra_description: Optional[str] = None
     expected_result: Optional[List[str]] = []
+
+class ScenarioTypeResponse(BaseModel):
+    id: int
+    type_name: str
+

@@ -47,3 +47,4 @@ ai/tts/chatterbox/checkpoints/
 node_modules
 
 data/redis-dev
+data/minio-dev
