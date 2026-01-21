@@ -126,3 +126,20 @@ class TrackingResponse(BaseModel):
     total_sessions: int
     total_duration: float  # in minutes
     chart_data: List[TrackingPoint]
+    
+
+
+class StreakMonthResponse(BaseModel):
+    month: str  # Format: YYYY-MM
+    streak_count: int
+
+
+class MonthlyStreakResponse(BaseModel):
+    months: List[StreakMonthResponse]
+
+
+class StreakResponse(BaseModel):
+    month: int
+    year: int
+    streak_count: int
+

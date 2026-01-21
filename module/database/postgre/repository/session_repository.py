@@ -125,3 +125,11 @@ def get_sessions_by_time_range(user_id: int, start_time: datetime, end_time: dat
         )
         .all()
     )
+
+
+def get_user_session_dates(user_id: int):
+    """Lấy tất cả start_time của session của user để tính streak"""
+    results = (
+        db.session.query(Session.start_time).filter(Session.user_id == user_id).all()
+    )
+    return [r[0] for r in results if r[0]]
