@@ -6,7 +6,11 @@ from fastapi import HTTPException, Request, UploadFile
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.schema.api_response_schema import MessageResponse
-from api.schema.scenario_schema import ScenarioRequest, ScenarioResponse, ScenarioTypeResponse
+from api.schema.scenario_schema import (
+    ScenarioRequest,
+    ScenarioResponse,
+    ScenarioTypeResponse,
+)
 from module.database.minio_client import minio_client
 from module.database.postgre import Scenario, scenario_repository, user_repository
 from module.domain.agent.agent import Agent
@@ -250,12 +254,23 @@ def get_system_scenarios(
     try:
         skip = (offset - 1) * limit
         data = scenario_repository.get_system_scenarios(skip, limit, search)
+        if not data:
+            return MessageResponse(
+                status_code=404, is_successful=False, data="Not found any scenarios"
+            )
+
+        paginated_data = _format_paginated_data(data, offset, limit)
+        data = paginated_data.get("items")
+        metadata = {}
+        metadata["has_more"] = paginated_data.get("has_more", False)
+        metadata["current_page"] = paginated_data.get("current_page", 1)
 
         return MessageResponse(
             status_code=200, is_successful=True, data=data, metadata=metadata
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
+
 
 def get_scenarios_by_type(type_id: int, offset: int = 1, limit: int = 10):
     try:
@@ -283,12 +298,12 @@ def get_all_scenario_types():
         types = scenario_repository.get_all_scenario_types()
         if not types:
             return MessageResponse(
-                status_code=404, is_successful=False, data="Not found any scenario types"
+                status_code=404,
+                is_successful=False,
+                data="Not found any scenario types",
             )
         types = [ScenarioTypeResponse.model_validate(t.__dict__) for t in types]
-        return MessageResponse(
-            status_code=200, is_successful=True, data=types
-        )
+        return MessageResponse(status_code=200, is_successful=True, data=types)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
