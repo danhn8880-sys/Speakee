@@ -46,13 +46,18 @@ async def create_scenario(
 def get_user_scenarios(request: Request, offset: int = 1, limit: int = 10):
     return scenario_service.get_user_scenarios(request.state.auth_id, offset, limit)
 
+
 @router.get("/bysystem", response_model=MessageResponse)
-def get_system_scenarios(offset: int = 1, limit: int = 10):
-    return scenario_service.get_system_scenarios(offset, limit)
+def get_system_scenarios(
+    offset: int = 1, limit: int = 10, search: Optional[str] = None
+):
+    return scenario_service.get_system_scenarios(offset, limit, search)
+
 
 @router.get("/byall", response_model=MessageResponse)
 def get_all_scenarios(request: Request, offset: int = 1, limit: int = 10):
     return scenario_service.get_all_scenarios(request.state.auth_id, offset, limit)
+
 
 @router.get("/{id}", response_model=MessageResponse)
 def get_scenario(id: int, request: Request):

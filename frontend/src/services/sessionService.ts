@@ -17,7 +17,6 @@ export interface Session {
   scenario_id: number;
   start_time: string;
   end_time: string | null;
-  last_active: string | null;
   scenario: ScenarioInfo | null;
   overall_score: number | null;
 }
@@ -25,8 +24,14 @@ export interface Session {
 export interface SessionResumeInfo {
   session_id: number;
   scenario_id: number;
-  last_active: string;
+  end_time: string;
   can_resume: boolean;
+}
+
+export interface ChatHistoryItem {
+  role: 'ai' | 'user';
+  content: string;
+  audio_url: string | null;
 }
 
 export interface SessionInitResponse {
@@ -34,6 +39,7 @@ export interface SessionInitResponse {
   session_id: number | null;
   message: string;
   resume_info: SessionResumeInfo | null;
+  history: ChatHistoryItem[] | null;
 }
 
 export interface PaginationParams {

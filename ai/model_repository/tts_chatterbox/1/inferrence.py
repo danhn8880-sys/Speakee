@@ -5,7 +5,7 @@ import torchaudio
 
 import time
 
-from src.chatterbox import ChatterboxTTS
+from chatterbox import ChatterboxTTS
 from loguru import logger
 class ChatterboxInference():
     def __init__(self):
@@ -28,7 +28,7 @@ class ChatterboxInference():
             )
             end_time = time.time()
             logger.info(f"Generation completed in {end_time - start_time:.2f} seconds")
-            self.save(wav, "to.wav")
+            # self.save(wav, "to.wav")
             return wav
 
     def save(self, wav: torch.Tensor, path: str):

@@ -113,8 +113,18 @@ class Settings(BaseSettings):
         return self.ENVIRONMENT == "production"
 
     PRESIGNED_URL_EXPIRY: int = int(os.getenv("MINIO_PRESIGNED_URL_EXPIRY", "3600"))
-    MINIO_AUDIO_BUCKET: str = os.getenv("MINIO_AUDIO_BUCKET", "audio-files")
-    MINIO_IMAGE_BUCKET: str = os.getenv("MINIO_IMAGE_BUCKET", "scenario-images")
+
+    # Folder prefixes bên trong bucket
+    MINIO_AUDIO_FOLDER: str = os.getenv("MINIO_AUDIO_FOLDER", "audio-files")
+    MINIO_IMAGE_FOLDER: str = os.getenv("MINIO_IMAGE_FOLDER", "scenario-images")
+
+    @computed_field
+    @property
+    def MINIO_BUCKET(self) -> str:
+        """Bucket chính dựa trên môi trường: speakee-dev hoặc speakee-prod"""
+        return "speakee-dev" if self.ENVIRONMENT == "development" else "speakee-prod"
+
+
     # Public URL for client access (use domain instead of localhost)
     MINIO_PUBLIC_URL: str = os.getenv("MINIO_PUBLIC_URL")
 

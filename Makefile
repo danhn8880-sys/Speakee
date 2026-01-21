@@ -4,7 +4,7 @@
 .PHONY: docker-buildx-prepare docker-buildx-clean docker-buildx-reset
 .PHONY: docker-clean docker-clean-all docker-check-space docker-prune
 .PHONY: migration-create migration-upgrade migration-downgrade migration-history migration-current migration-revision migration-stamp
-.PHONY: worker stop-tts start-dev-tts start-pro-tts
+.PHONY: worker stop-tts start-dev-tts start-pro-tts docker-build-dev
 
 # Use bash for better compatibility
 SHELL := /bin/bash
@@ -220,6 +220,9 @@ docker-build-all: docker-build-api docker-build-frontend
 	@echo "All images built!"
 
 docker-build: docker-build-all
+
+docker-build-dev:
+	docker compose -f docker-compose.dev.yml build --no-cache && docker compose -f docker-compose.dev.yml up -d
 
 # === Docker Compose ===
 docker-up:

@@ -2,27 +2,19 @@
 Conversation Handler - Xử lý flow STT → Multi-Agent → TTS và quản lý chat history
 """
 
+import asyncio
 import base64
-import io
-import os
 import re
-import socket
 from datetime import datetime
 from typing import Any, Dict, List, Optional
-import asyncio
-
-import httpx
-import numpy as np
-import soundfile as sf
 
 from module.database.postgre.tables import Scenario
 from module.domain.agent.multi_agent import MultiAgentOrchestrator, RolePlayAgent
-from module.utils.log import setup_logger
-from module.worker.tasks import process_conversation_message
 from module.domain.triton_client import triton_client
-from .config import ConversationConfig
+from module.utils.log import Logger
+from module.worker.tasks import process_conversation_message
 
-logger = setup_logger(__name__)
+from .config import ConversationConfig
 
 
 class SentenceBuffer:
@@ -85,33 +77,7 @@ class ConversationHandler:
 
         # Multi-Agent Orchestrator
         self.multi_agent = MultiAgentOrchestrator()
-        logger.info("Multi-Agent Orchestrator initialized")
-
-        def _get_stt_url():
-            if os.getenv("STT_API_URL"):
-                return os.getenv("STT_API_URL")
-            if os.getenv("AI_STT_URL"):
-                return os.getenv("AI_STT_URL")
-            try:
-                socket.gethostbyname("ai-stt")
-                return "http://ai-orchestrator:8000/stt"
-            except socket.gaierror:
-                return "http://localhost:5056/stt"
-
-        def _get_tts_url():
-            if os.getenv("TTS_API_URL"):
-                return os.getenv("TTS_API_URL")
-            if os.getenv("AI_TTS_URL"):
-                return os.getenv("AI_TTS_URL")
-            try:
-                socket.gethostbyname("ai-tts")
-                return "http://ai-orchestrator:8000/tts"
-            except socket.gaierror:
-                return "http://localhost:5056/tts"
-
-        self.stt_api_url = _get_stt_url()
-        self.tts_api_url = _get_tts_url()
-        logger.info(f"STT API: {self.stt_api_url}, TTS API: {self.tts_api_url}")
+        Logger.info("Multi-Agent Orchestrator initialized")
 
         # Conversation history (simple list format)
         self.conversation_history: List[Dict[str, str]] = []
@@ -133,7 +99,7 @@ class ConversationHandler:
         # Track previous AI turn for saving (texts + audio bytes)
         self._last_ai_turn: Dict[str, list] = {"texts": [], "audio_bytes": []}
 
-        logger.info("ConversationHandler initialized with multi-agent system")
+        Logger.info("ConversationHandler initialized with multi-agent system")
 
     async def process_user_audio_webm(self, audio_bytes: bytes):
         """
@@ -143,7 +109,7 @@ class ConversationHandler:
             audio_bytes: WebM/Opus audio bytes
         """
         if self._processing:
-            logger.warning("Already processing a request, skipping")
+            Logger.warning("Already processing a request, skipping")
             return
 
         self._processing = True
@@ -152,7 +118,7 @@ class ConversationHandler:
             timestamp = datetime.utcnow().isoformat()
 
             # 1. STT - Gửi WebM/Opus trực tiếp đến STT API
-            logger.info("Running STT with WebM/Opus audio...")
+            Logger.info("Running STT with WebM/Opus audio...")
             await self._send_text_chunk({"type": "status", "content": "Listening..."})
             # audio_data, sample_rate = sf.read(io.BytesIO(audio_bytes))
             # audio_int16 = (audio_data * 32767).astype(np.int16)
@@ -163,9 +129,9 @@ class ConversationHandler:
             # wav_bytes = wav_buffer.getvalue()
 
             transcript = await triton_client.get_text_from_audio(audio_bytes)
-            logger.debug(f"Transcript={transcript}")
+            Logger.debug(f"Transcript={transcript}")
             if not transcript:
-                logger.info("Empty transcript, skipping")
+                Logger.info("Empty transcript, skipping")
                 await self._send_text_chunk(
                     {
                         "type": "user_transcript",
@@ -175,7 +141,7 @@ class ConversationHandler:
                 )
                 return
 
-            logger.info(f"Transcript: {transcript}")
+            Logger.info(f"Transcript: {transcript}")
             await self._send_text_chunk(
                 {
                     "type": "user_transcript",
@@ -198,8 +164,11 @@ class ConversationHandler:
                     )
                 )
 
+            # Update session end_time on every user interaction
+            asyncio.create_task(self._update_session_end_time())
+
             # 2. Multi-Agent Streaming - Generate response và TTS song song
-            logger.info("Generating AI response with streaming multi-agent...")
+            Logger.info("Generating AI response with streaming multi-agent...")
             await self._send_text_chunk({"type": "status", "content": "Thinking..."})
 
             await self._generate_ai_response_streaming(transcript)
@@ -207,7 +176,7 @@ class ConversationHandler:
             await self._send_text_chunk({"type": "status", "content": "Ready"})
 
         except Exception as e:
-            logger.error(f"Error processing user audio: {e}", exc_info=True)
+            Logger.exception(f"Error processing user audio: {e}")
             await self._send_text_chunk(
                 {"type": "error", "content": f"Error: {str(e)}"}
             )
@@ -251,7 +220,7 @@ class ConversationHandler:
                             break
                         continue
 
-                    logger.info(
+                    Logger.info(
                         f"TTS Worker processing sentence {idx}: {sentence[:30]}..."
                     )
                     try:
@@ -259,7 +228,7 @@ class ConversationHandler:
                         audio_base64 = base64.b64encode(audio_bytes).decode("utf-8")
                         results[idx] = (sentence, audio_bytes, audio_base64)
                     except Exception as e:
-                        logger.error(
+                        Logger.exception(
                             f"TTS Worker Synthesis error for sentence {idx}: {e}"
                         )
                         # Store empty audio to avoid blocking the sender
@@ -267,7 +236,7 @@ class ConversationHandler:
                     finally:
                         sentence_queue.task_done()
                 except Exception as e:
-                    logger.error(f"TTS Worker unexpected error: {e}", exc_info=True)
+                    Logger.exception(f"TTS Worker unexpected error: {e}")
                     if done_producing.is_set() and sentence_queue.empty():
                         break
 
@@ -291,7 +260,7 @@ class ConversationHandler:
                             "timestamp": datetime.now().isoformat(),
                         }
                     )
-                    logger.info(f"Sent sentence_chunk {next_to_send[0]} via WebSocket")
+                    Logger.info(f"Sent sentence_chunk {next_to_send[0]} via WebSocket")
                     next_to_send[0] += 1
                 elif done_producing.is_set() and next_to_send[0] >= sentence_index[0]:
                     # All queued sentences have been sent
@@ -341,21 +310,21 @@ class ConversationHandler:
                 sentence = sentence_buffer.add(token)
                 if sentence:
                     await sentence_queue.put((sentence_index[0], sentence))
-                    logger.info(
+                    Logger.info(
                         f"Queued sentence {sentence_index[0]}: {sentence[:30]}..."
                     )
                     sentence_index[0] += 1
 
             elif event_type == "suggestion":
                 suggestion_holder[0] = event.get("content", "")
-                logger.debug(f"Suggestion: {suggestion_holder[0]}")
+                Logger.debug(f"Suggestion: {suggestion_holder[0]}")
 
             elif event_type == "done":
                 # Flush remaining buffer
                 remaining = sentence_buffer.flush()
                 if remaining:
                     await sentence_queue.put((sentence_index[0], remaining))
-                    logger.info(
+                    Logger.info(
                         f"Queued final sentence {sentence_index[0]}: {remaining[:30]}..."
                     )
                     sentence_index[0] += 1
@@ -385,7 +354,7 @@ class ConversationHandler:
             {"type": "ai_streaming_end", "timestamp": datetime.now().isoformat()}
         )
 
-        logger.info(f"Streaming completed: {sentence_index[0]} sentences")
+        Logger.info(f"Streaming completed: {sentence_index[0]} sentences")
 
         # Store this turn's AI data for saving when user responds
         self._last_ai_turn = {
@@ -398,7 +367,7 @@ class ConversationHandler:
         msg_type = data.get("type")
         if msg_type == "ai_response":
             # Skip sending full text, rely on run_tts_via_ws to stream sentences
-            logger.info(
+            Logger.info(
                 "Skipping full ai_response text, waiting for TTS streaming sentences"
             )
         elif msg_type == "user_transcript":
@@ -441,17 +410,17 @@ class ConversationHandler:
         Generate và gửi câu mở đầu từ AI
         """
         try:
-            logger.info("Generating opening message from AI...")
+            Logger.info("Generating opening message from AI...")
             await self._send_text_chunk({"type": "status", "content": "Thinking..."})
 
             await self._generate_ai_response_streaming("", is_opening=True)
 
             await self._send_text_chunk({"type": "status", "content": "Ready"})
 
-            logger.info("Opening message sent successfully")
+            Logger.info("Opening message sent successfully")
 
         except Exception as e:
-            logger.error(f"Error generating opening message: {e}", exc_info=True)
+            Logger.exception(f"Error generating opening message: {e}")
 
     async def _publish_to_redis_queue(
         self,
@@ -465,7 +434,7 @@ class ConversationHandler:
         Worker sẽ xử lý: scoring, save DB, upload MinIO.
         """
         if not self.session_id:
-            logger.warning("Session ID not set, cannot publish to queue")
+            Logger.warning("Session ID not set, cannot publish to queue")
             return
 
         try:
@@ -491,9 +460,24 @@ class ConversationHandler:
                 timestamp=datetime.now().isoformat(),
             )
 
-            logger.info(f"📤 Sent Celery task {task.id} for session {self.session_id}")
+            Logger.info(f"📤 Sent Celery task {task.id} for session {self.session_id}")
         except Exception as e:
-            logger.error(f"Failed to send Celery task: {e}", exc_info=True)
+            Logger.exception(f"Failed to send Celery task: {e}")
+
+    async def _update_session_end_time(self):
+        """Update session end_time timestamp (fire-and-forget)"""
+        if not self.session_id:
+            return
+        try:
+            from fastapi_sqlalchemy import db
+            from module.database.postgre.repository import session_repository
+
+            # Need to create db context since we're outside request scope
+            with db():
+                session_repository.update_end_time(self.session_id)
+            Logger.debug(f"Updated end_time for session {self.session_id}")
+        except Exception as e:
+            Logger.error(f"Failed to update session end_time: {e}")
 
     async def cleanup(self):
-        logger.info("ConversationHandler cleaned up")
+        Logger.info("ConversationHandler cleaned up")

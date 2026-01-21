@@ -13,7 +13,7 @@ class SessionResponse(BaseModel):
     scenario_id: int
     start_time: Optional[datetime]
     end_time: Optional[datetime]
-    last_active: Optional[datetime] = None
+    completed_tasks: Optional[List[str]] = None
 
 
 class SessionRequest(BaseModel):
@@ -27,7 +27,7 @@ class SessionResumeInfo(BaseModel):
 
     session_id: int
     scenario_id: int
-    last_active: datetime
+    end_time: datetime
     can_resume: bool
 
 
@@ -109,13 +109,15 @@ class SessionWithDetailsResponse(BaseModel):
     scenario_id: int
     start_time: Optional[datetime]
     end_time: Optional[datetime]
-    last_active: Optional[datetime] = None
 
     # Scenario details
     scenario: Optional[ScenarioInfo] = None
 
     # Overall score (calculated from feedback)
     overall_score: Optional[float] = None
+
+    # Completed tasks
+    completed_tasks: Optional[List[str]] = None
 
 
 class TrackingPoint(BaseModel):
@@ -128,3 +130,18 @@ class TrackingResponse(BaseModel):
     total_sessions: int
     total_duration: float  # in minutes
     chart_data: List[TrackingPoint]
+
+
+class StreakMonthResponse(BaseModel):
+    month: str  # Format: YYYY-MM
+    streak_count: int
+
+
+class MonthlyStreakResponse(BaseModel):
+    months: List[StreakMonthResponse]
+
+
+class StreakResponse(BaseModel):
+    month: int
+    year: int
+    streak_count: int

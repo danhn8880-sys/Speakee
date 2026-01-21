@@ -88,9 +88,12 @@ class User(BareBaseModel):
         "Notification", back_populates="user"
     )
 
+
 class ScenarioType(BareBaseModel):
     type_name: Mapped[str] = mapped_column(String, nullable=False, unique=True)
-    scenarios: Mapped[list["Scenario"]] = relationship("Scenario", back_populates="scenario_type")
+    scenarios: Mapped[list["Scenario"]] = relationship(
+        "Scenario", back_populates="scenario_type"
+    )
 
 
 # 4. Scenario (FK đến Role)
@@ -127,8 +130,7 @@ class Session(BareBaseModel):
         Integer, ForeignKey("users.id", ondelete="SET NULL")
     )
     start_time: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    end_time: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    last_active: Mapped[Optional[datetime]] = mapped_column(
+    end_time: Mapped[Optional[datetime]] = mapped_column(
         DateTime, default=datetime.now, onupdate=datetime.now, nullable=True
     )
     scenario: Mapped[Optional["Scenario"]] = relationship(
@@ -137,6 +139,9 @@ class Session(BareBaseModel):
     user: Mapped[Optional["User"]] = relationship("User", back_populates="sessions")
     sentences: Mapped[list["Sentence"]] = relationship(
         "Sentence", back_populates="session"
+    )
+    completed_tasks: Mapped[Optional[list[str]]] = mapped_column(
+        JSONB, default=[], server_default="[]"
     )
 
 

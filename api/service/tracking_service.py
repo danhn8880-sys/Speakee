@@ -1,19 +1,23 @@
-from datetime import datetime, timedelta, date, time
 import calendar
-from typing import List, Dict
-from api.schema.api_response_schema import MessageResponse
+from datetime import date, datetime, time, timedelta
+from typing import Dict, List
 
-from module.database.postgre.repository import session_repository
-from module.database.postgre.repository import user_repository
-from api.schema.session_schema import TrackingResponse, TrackingPoint
+from fastapi import HTTPException
+from loguru import logger
+
+from api.schema.api_response_schema import MessageResponse
+from api.schema.diary_schema import StreakResponse
+from api.schema.session_schema import TrackingPoint, TrackingResponse
+from module.database.postgre.repository import (
+    session_repository,
+    user_repository,
+)
 
 
 def _get_user_id(auth_id: int) -> int:
     user_id = user_repository.get_user_id_by_auth_id(auth_id)
     if not user_id:
-        return MessageResponse(
-            status_code=404, is_successful=False, data="User not found"
-        )
+        raise HTTPException(status_code=404, detail="User not found")
     return user_id
 
 
@@ -27,10 +31,8 @@ def _calculate_duration(session) -> float:
     return round(max(0, minutes), 2)
 
 
-def get_tracking_by_day(auth_id: int, target_date: date) -> MessageResponse:
+def get_tracking_by_day(auth_id: int, target_date: date) -> TrackingResponse:
     user_id = _get_user_id(auth_id)
-    if not user_id:
-        return user_id
 
     # Range: Target date 00:00 to 23:59
     start_of_day = datetime.combine(target_date, time.min)
@@ -62,21 +64,15 @@ def get_tracking_by_day(auth_id: int, target_date: date) -> MessageResponse:
         total_sessions += 1
         total_duration += duration
 
-    return MessageResponse(
-        status_code=200,
-        is_successful=True,
-        data=TrackingResponse(
-            total_sessions=total_sessions,
-            total_duration=round(total_duration, 2),
-            chart_data=list(buckets.values()),
-        )
+    return TrackingResponse(
+        total_sessions=total_sessions,
+        total_duration=round(total_duration, 2),
+        chart_data=list(buckets.values()),
     )
 
 
-def get_tracking_by_week(auth_id: int, target_date: date) -> MessageResponse:
+def get_tracking_by_week(auth_id: int, target_date: date) -> TrackingResponse:
     user_id = _get_user_id(auth_id)
-    if not user_id:
-        return user_id
     # Range: Start of week (Monday) to End of week (Sunday) containing target_date
     start_of_week = target_date - timedelta(days=target_date.weekday())
     end_of_week = start_of_week + timedelta(days=6)
@@ -108,21 +104,15 @@ def get_tracking_by_week(auth_id: int, target_date: date) -> MessageResponse:
         total_sessions += 1
         total_duration += duration
 
-    return MessageResponse(
-        status_code=200,
-        is_successful=True,
-        data=TrackingResponse(
-            total_sessions=total_sessions,
-            total_duration=round(total_duration, 2),
-            chart_data=list(buckets.values()),
-        )
+    return TrackingResponse(
+        total_sessions=total_sessions,
+        total_duration=round(total_duration, 2),
+        chart_data=list(buckets.values()),
     )
 
 
-def get_tracking_by_month(auth_id: int, month: int, year: int) -> MessageResponse:
+def get_tracking_by_month(auth_id: int, month: int, year: int) -> TrackingResponse:
     user_id = _get_user_id(auth_id)
-    if not user_id:
-        return user_id
     # Range: 1st of month to last day of month
     _, day_count = calendar.monthrange(year, month)
 
@@ -154,21 +144,15 @@ def get_tracking_by_month(auth_id: int, month: int, year: int) -> MessageRespons
         total_sessions += 1
         total_duration += duration
 
-    return MessageResponse(
-        status_code=200,
-        is_successful=True,
-        data=TrackingResponse(
-            total_sessions=total_sessions,
-            total_duration=round(total_duration, 2),
-            chart_data=list(buckets.values()),
-        ),
+    return TrackingResponse(
+        total_sessions=total_sessions,
+        total_duration=round(total_duration, 2),
+        chart_data=list(buckets.values()),
     )
 
 
-def get_tracking_by_year(auth_id: int, year: int) -> MessageResponse:
+def get_tracking_by_year(auth_id: int, year: int) -> TrackingResponse:
     user_id = _get_user_id(auth_id)
-    if not user_id:
-        return user_id
     # Range: Jan 1st to Dec 31st
     start_of_year = datetime(year, 1, 1, 0, 0, 0)
     end_of_year = datetime(year, 12, 31, 23, 59, 59, 999999)
@@ -212,12 +196,36 @@ def get_tracking_by_year(auth_id: int, year: int) -> MessageResponse:
         total_sessions += 1
         total_duration += duration
 
-    return MessageResponse(
-        status_code=200,
-        is_successful=True,
-        data=TrackingResponse(
-            total_sessions=total_sessions,
-            total_duration=round(total_duration, 2),
-            chart_data=list(buckets.values()),
-        ),
+    return TrackingResponse(
+        total_sessions=total_sessions,
+        total_duration=round(total_duration, 2),
+        chart_data=list(buckets.values()),
     )
+
+
+def get_monthly_streaks(auth_id: int, month: int, year: int) -> StreakResponse:
+    try:
+        user_id = user_repository.get_user_id_by_auth_id(auth_id)
+        if not user_id:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        # Define time range for the given month and year
+        start_time = datetime(year, month, 1)
+        last_day = calendar.monthrange(year, month)[1]
+        end_time = datetime(year, month, last_day, 23, 59, 59)
+
+        # Get sessions in range
+        sessions = session_repository.get_sessions_by_time_range(
+            user_id, start_time, end_time
+        )
+
+        # Count unique days
+        unique_days = set()
+        for session in sessions:
+            if session.start_time:
+                unique_days.add(session.start_time.strftime("%Y-%m-%d"))
+
+        return StreakResponse(month=month, year=year, streak_count=len(unique_days))
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e)) from e

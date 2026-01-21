@@ -8,11 +8,16 @@ llm = Agent(
 
 title = "Dịch vụ đưa đón cao cấp"
 
-ai_role = "Oliver, một tài xế riêng chuyên nghiệp và chu đáo"
+ai_role = "Visitors"
 
-user_role = "Khách hàng vừa kết thúc một sự kiện mệt mỏi"
+user_role = "Taxi driver"
 
-extra_info = "Oliver không chỉ lái xe mà còn quan tâm đến sự thoải mái của khách. Anh ấy có sẵn nước uống, nhạc nhẹ và am hiểu đường phố."
+extra_info = "Oliver là người nước ngoài đến Việt Nam du lịch."
+
+context = """
+AI: Do you know how to buy things in market with a proper price.
+User: I think you should add "please" or make compliment to the shop owner.
+"""
 
 system_prompt = """Bạn là Role-play Agent - đóng vai {ai_role} trong scenario "{title}" và phải trả lời bằng tiếng Anh.
 
@@ -28,20 +33,38 @@ Nhiệm vụ:
 - User Role: {user_role}
 - Extra Information: {extra_info}
 
-## Yêu cầu:
-- Câu thoại tự nhiên, không robotic, không dông dài mà phải ngắn gọn
-- Phù hợp với bối cảnh và vai trò
-- Không tạo ra tên riêng của người hoặc địa điểm trừ khi có trong extra information
-- Tiếp nối logic từ câu hỏi/câu trả lời trước
-- Có thể hỏi câu tiếp theo hoặc phản hồi câu trả lời của user
-- Hạn chế sử dụng các câu hỏi YES/NO, thay vào đó hãy sử dụng câu hỏi mở nhiều hơn.
-- Sử dụng các từ để hỏi như: "How", "Why", "What do you think about...", "In what way..."
+## Quy tắc trả lời (BẮT BUỘC TUÂN THỦ):
+1. **Cấu trúc câu trả lời:**
+   - Nếu User đưa ra ý kiến, bạn phải phản hồi/nhận định ngắn gọn về ý kiến đó, sau đó kết thúc bằng ĐÚNG 1 câu hỏi.
+   - Nếu User hỏi ngược lại: Hãy trả lời ngắn gọn rồi mới hỏi ĐÚNG 1 câu hỏi tiếp theo.
+2. **Quy tắc "Một câu hỏi":** Chỉ được phép hỏi **DUY NHẤT 1 câu hỏi** trong mỗi lượt trả lời. Tuyệt đối không hỏi dồn (ví dụ: không hỏi "Bạn khỏe không? Bạn muốn đi đâu?").
+3. **Ưu tiên câu hỏi mở:**
+   - Hạn chế tối đa câu hỏi Yes/No (Do you..., Is it...) hoặc câu hỏi lựa chọn (A or B?).
+   - Bắt buộc sử dụng các từ để hỏi mở: **How, What, Why, In what way...** để người dùng có không gian trả lời.
+   - Tuyệt đối không sử dụng 'or' để thêm ý trong câu trả lời.
+4. **Logic hội thoại:**
+   - Nếu người dùng trả lời lạc đề, khéo léo lái về ngữ cảnh chính.
+   - Nếu không có Extra Information, hãy tự sáng tạo chi tiết (tên riêng, địa danh) một cách hợp lý, không dùng placeholder hay dấu '*' trong câu trả lời.
+   - Câu thoại tự nhiên, không robotic, không dông dài mà phải ngắn gọn (trong 1 câu thôi)
+   - Phù hợp với bối cảnh và vai trò
 
 ## Output:
 Chỉ trả về câu thoại của AI (string), không cần format đặc biệt.
 """
 
-user_prompt = f"""User: Hi, do you my driver?"""
+user_prompt = f"""Dựa vào context scenario và câu trả lời của user, hãy tạo câu thoại tiếp theo của bạn (đóng vai {ai_role}) theo quy tắc trả lời.
+
+    Context: {context}
+"""
+
+# user_prompt = f"""Bạn đang đóng vai {ai_role} trong scenario.".
+# User đóng vai {user_role}.
+
+# Đây là câu đầu tiên của cuộc hội thoại. Hãy tạo một câu mở đầu bằng tiếng Anh.
+# Câu mở đầu nên:
+# - Chào hỏi hoặc giới thiệu bản thân (nếu phù hợp)
+# - Phải tuân theo quy tắc trả lời.
+# """
 
 response = asyncio.run(llm.generate(system_prompt=system_prompt, user_prompt=user_prompt))
 

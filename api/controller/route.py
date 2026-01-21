@@ -7,7 +7,7 @@ from api.controller import (
     sentence_controller,
     conversation_controller,
     notification_controller,
-    tracking_controller
+    tracking_controller,
 )
 
 app_router = APIRouter()

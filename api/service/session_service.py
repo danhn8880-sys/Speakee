@@ -36,8 +36,8 @@ def init_session(scenario_id: int, auth_id: int) -> SessionInitResponse:
 
     Flow:
     1. Check if user has an active session (not ended)
-    2. If session exists and last_active < 1 minute ago -> prompt to resume
-    3. If session exists but last_active > 1 minute -> create new
+    2. If session exists and end_time < 1 minute ago -> prompt to resume
+    3. If session exists but end_time > 1 minute -> create new
     4. If no session exists -> create new
     """
     try:
@@ -48,21 +48,28 @@ def init_session(scenario_id: int, auth_id: int) -> SessionInitResponse:
         if not scenario_repository.get_scenario(scenario_id):
             raise HTTPException(status_code=404, detail="Scenario not found")
 
-        # Get last active session
-        last_session = session_repository.get_last_active_session(user_id)
+        # Get recent active session for this specific scenario
+        last_session = session_repository.get_recent_active_session(
+            user_id, scenario_id
+        )
+        logger.info(f"🔍 Resume check: user_id={user_id}, last_session={last_session}")
 
         if last_session:
-            # Check if resumable (within 1 minute)
-            is_resumable = session_repository.is_session_resumable(
-                last_session, timeout_minutes=1
+            logger.info(
+                f"🔍 Found session: id={last_session.id}, end_time={last_session.end_time}"
             )
+            # Check if resumable (within 5 minutes)
+            is_resumable = session_repository.is_session_resumable(
+                last_session, timeout_minutes=5
+            )
+            logger.info(f"🔍 is_resumable={is_resumable}")
 
             if is_resumable:
                 # Prompt user to resume
                 resume_info = SessionResumeInfo(
                     session_id=last_session.id,
                     scenario_id=last_session.scenario_id,
-                    last_active=last_session.last_active,
+                    end_time=last_session.end_time,
                     can_resume=True,
                 )
                 return SessionInitResponse(
@@ -77,7 +84,7 @@ def init_session(scenario_id: int, auth_id: int) -> SessionInitResponse:
             scenario_id=scenario_id,
             user_id=user_id,
             start_time=datetime.now(),
-            last_active=datetime.now(),
+            end_time=datetime.now(),
         )
         result = session_repository.create_session(new_session)
 
@@ -103,8 +110,8 @@ def resume_session(session_id: int, auth_id: int) -> SessionInitResponse:
         if not session:
             raise HTTPException(status_code=404, detail="Session not found")
 
-        # Update last_active
-        session_repository.update_last_active(session_id)
+        # Update end_time (as activity tracker)
+        session_repository.update_end_time(session_id)
 
         # Query chat history từ sentences table
         sentences = sentence_repository.get_sentences_by_session(session_id)
@@ -174,40 +181,49 @@ def get_all_sessions(auth_id: int, offset: int = 1, limit: int = 10):
     try:
         user_id = user_repository.get_user_id_by_auth_id(auth_id)
         if not user_id:
-            return MessageResponse(status_code=404, is_successful=False, data="User not found")
-        
+            return MessageResponse(
+                status_code=404, is_successful=False, data="User not found"
+            )
+
         # 1. Tính toán skip và lấy data phân trang từ Repository
         skip = (offset - 1) * limit
         sessions_data = session_repository.get_all_sessions(user_id, skip, limit)
-        
+
         if not sessions_data:
             return MessageResponse(
-                status_code=200, 
-                is_successful=True, 
+                status_code=200,
+                is_successful=True,
                 data=[],
-                metadata={"has_more": False, "current_page": offset}
+                metadata={"has_more": False, "current_page": offset},
             )
 
         detailed_sessions = []
         for session in sessions_data:
             scenario = scenario_repository.get_scenario(session.scenario_id)
-            scenario_info = ScenarioInfo(
-                id=scenario.id, title=scenario.title, img_url=scenario.img_url,
-                ai_role=scenario.ai_role, user_role=scenario.user_role,
-            ) if scenario else None
-
+            scenario_info = (
+                ScenarioInfo(
+                    id=scenario.id,
+                    title=scenario.title,
+                    img_url=scenario.img_url,
+                    ai_role=scenario.ai_role,
+                    user_role=scenario.user_role,
+                )
+                if scenario
+                else None
+            )
 
             overall_score = _calculate_session_score(session.id)
 
-            detailed_sessions.append(SessionWithDetailsResponse(
-                id=session.id,
-                scenario_id=session.scenario_id,
-                start_time=session.start_time,
-                end_time=session.end_time,
-                last_active=session.last_active,
-                scenario=scenario_info,
-                overall_score=overall_score,
-            ))
+            detailed_sessions.append(
+                SessionWithDetailsResponse(
+                    id=session.id,
+                    scenario_id=session.scenario_id,
+                    start_time=session.start_time,
+                    end_time=session.end_time,
+                    scenario=scenario_info,
+                    overall_score=overall_score,
+                )
+            )
 
         has_more = len(detailed_sessions) == limit
 
@@ -215,24 +231,25 @@ def get_all_sessions(auth_id: int, offset: int = 1, limit: int = 10):
             status_code=200,
             is_successful=True,
             data=[s.model_dump() for s in detailed_sessions],
-            metadata={
-                "has_more": has_more,
-                "current_page": offset
-            }
+            metadata={"has_more": has_more, "current_page": offset},
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
 
-def _calculate_session_score(session_id: int):
+def _calculate_session_score(session_id: int) -> float:
     sentences = sentence_repository.get_sentences_by_session(session_id)
     if not sentences:
-        return None
-        
+        return 0.0
+
     scores = {"p": [], "a": [], "d": [], "v": []}
     for s in sentences:
-        for key, feedback in [("p", s.pronunciation_feedback), ("a", s.accuracy_feedback), 
-                             ("d", s.development_feedback), ("v", s.vocabulary_feedback)]:
+        for key, feedback in [
+            ("p", s.pronunciation_feedback),
+            ("a", s.accuracy_feedback),
+            ("d", s.development_feedback),
+            ("v", s.vocabulary_feedback),
+        ]:
             score = None
             if feedback:
                 if hasattr(feedback, "score") and feedback.score is not None:
@@ -242,29 +259,41 @@ def _calculate_session_score(session_id: int):
             if score is not None:
                 scores[key].append(score)
 
-    def avg(lst): return sum(lst) / len(lst) if lst else 0
-    
-    # Backend returns 0-10 scale, convert to 0-100 for frontend
-    # New weights: pronunciation 30%, accuracy 30%, development 20%, vocabulary 20%
+    def avg(lst):
+        return sum(lst) / len(lst) if lst else 0
+
+    # Return scores in 0-10 scale (no conversion)
+    # Average of 4 components: 25% each
     return round(
-        (avg(scores["p"]) * 10) * 0.30 + 
-        (avg(scores["a"]) * 10) * 0.30 + 
-        (avg(scores["d"]) * 10) * 0.20 + 
-        (avg(scores["v"]) * 10) * 0.20, 1
+        avg(scores["p"]) * 0.25
+        + avg(scores["a"]) * 0.25
+        + avg(scores["d"]) * 0.25
+        + avg(scores["v"]) * 0.25,
+        1,
     )
 
 
-def get_sessions_by_scenario_id(scenario_id: int, auth_id: int, offset: int = 1, limit: int = 10):
+def get_sessions_by_scenario_id(
+    scenario_id: int, auth_id: int, offset: int = 1, limit: int = 10
+):
     try:
         user_id = user_repository.get_user_id_by_auth_id(auth_id)
         if not user_id:
-            return MessageResponse(status_code=404, is_successful=False, data="User not found")
+            return MessageResponse(
+                status_code=404, is_successful=False, data="User not found"
+            )
 
         skip = (offset - 1) * limit
-        data = session_repository.get_sessions_by_scenario_id(scenario_id, user_id, skip, limit)
-        
+        data = session_repository.get_sessions_by_scenario_id(
+            scenario_id, user_id, skip, limit
+        )
+
         if not data:
-            return MessageResponse(status_code=200, is_successful=True, data={"items": [], "has_more": False})
+            return MessageResponse(
+                status_code=200,
+                is_successful=True,
+                data={"items": [], "has_more": False},
+            )
 
         sessions = [SessionResponse.model_validate(row.__dict__) for row in data]
         has_more = len(sessions) == limit
@@ -273,10 +302,7 @@ def get_sessions_by_scenario_id(scenario_id: int, auth_id: int, offset: int = 1,
             status_code=200,
             is_successful=True,
             data=[s.model_dump() for s in sessions],
-            metadata={
-                "has_more": has_more,
-                "current_page": offset
-            }
+            metadata={"has_more": has_more, "current_page": offset},
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
@@ -617,23 +643,17 @@ async def get_session_feedback(id: int, auth_id: int):
             total_vocabulary / count_vocabulary if count_vocabulary > 0 else 0
         )
 
-        # Convert to 0-100 scale for frontend (multiply by 10)
-        avg_pronunciation_100 = avg_pronunciation * 10
-        avg_accuracy_100 = avg_accuracy * 10
-        avg_development_100 = avg_development * 10
-        avg_vocabulary_100 = avg_vocabulary * 10
-
-        # Calculate overall score with new weights (4 criteria, no fluency)
-        # pronunciation: 30%, accuracy: 30%, development: 20%, vocabulary: 20%
+        # Keep scores in 0-10 scale (no conversion)
+        # Calculate overall score as average of 4 components (no fluency)
+        # Each component: 25%
         overall_score = (
-            avg_pronunciation_100 * 0.30
-            + avg_accuracy_100 * 0.30
-            + avg_development_100 * 0.20
-            + avg_vocabulary_100 * 0.20
+            avg_pronunciation * 0.25
+            + avg_accuracy * 0.25
+            + avg_development * 0.25
+            + avg_vocabulary * 0.25
         )
 
         # Round scores for comments (use 0-10 scale for lookup)
-        # Using avg scores directly (0-10 scale) instead of dividing 0-100 by 10
         rounded_fluency = 0  # Not evaluated
         rounded_pronunciation = max(1, min(10, round(avg_pronunciation)))
         rounded_accuracy = max(1, min(10, round(avg_accuracy)))
@@ -661,10 +681,10 @@ async def get_session_feedback(id: int, auth_id: int):
             end_time=session.end_time,
             overall_score=round(overall_score, 1),
             fluency_score=0,  # Not evaluated
-            pronunciation_score=round(avg_pronunciation_100, 1),
-            accuracy_score=round(avg_accuracy_100, 1),
-            development_score=round(avg_development_100, 1),
-            vocabulary_score=round(avg_vocabulary_100, 1),
+            pronunciation_score=round(avg_pronunciation, 1),
+            accuracy_score=round(avg_accuracy, 1),
+            development_score=round(avg_development, 1),
+            vocabulary_score=round(avg_vocabulary, 1),
             sentences=sentence_details,
         )
 
