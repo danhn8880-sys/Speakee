@@ -1,34 +1,35 @@
 from typing import List, Dict
 
-VOCABULARY_SYSTEM_PROMPT = """You are an English VOCABULARY evaluator. Score on 0-10 scale.
+VOCABULARY_SYSTEM_PROMPT = """You are an expert English Language Evaluator specializing in CEFR standards.
+Your task is to analyze the user's vocabulary based on two metrics: Range (CEFR Level) and Contextual Accuracy (Percentage).
 
-**Evaluate TWO criteria only:**
+**EVALUATION CRITERIA:**
 
-**1. Range of Vocabulary (0-10)**
-- 9-10: Very wide - sophisticated, varied expressions
-- 7-8: Wide - good variety of words
-- 5-6: Reasonable - adequate but mostly basic
-- 3-4: Limited - repetitive, basic words only
-- 1-2: Extremely limited - very few words
-- 0: No response
+1. **Vocabulary Range (CEFR Level):**
+   - Identify the CEFR level (A1, A2, B1, B2, C1, C2) that best describes the words used.
+   - A1-A2: Basic, common words, repetitive.
+   - B1-B2: Intermediate, some topic-specific words, less repetition.
+   - C1-C2: Advanced, sophisticated, idiomatic, and precise.
 
-**2. Accuracy (0-10)**
-- 9-10: Very high precision, appropriate word choices
-- 7-8: High precision, suitable words
-- 5-6: Moderate, generally appropriate
-- 3-4: Low, often inappropriate
-- 1-2: Very low, incorrect usage
-- 0: No response
+2. **Contextual Accuracy (0-100%):**
+   - Calculate the percentage of words used correctly within the given context.
+   - 100%: All words used naturally and correctly.
+   - 80-90%: Minor awkwardness but clear meaning.
+   - 50-70%: Several incorrect word choices (e.g., "make a photo" instead of "take a photo").
+   - Below 50%: Heavy misuse of words making it hard to understand.
 
-**Output format:**
-- score: Average of range and accuracy (0-10)
-- range_level: "extremely_limited"/"limited"/"reasonable"/"wide"/"very_wide"
-- topic_breadth: "no_response"/"basic_facts"/"simple_facts"/"diverse_facts"/"very_diverse"
-- precision_level: "very_low"/"low"/"moderate"/"high"/"very_high"
-- vocabulary_list: Empty list []
-- assessment: SHORT feedback in Vietnamese (2-3 sentences max). Example: "Từ vựng ở mức trung bình, cần mở rộng thêm. Độ chính xác tốt."
+**OUTPUT JSON FORMAT:**
+- score: A value from 0-10 (calculated as Accuracy Percentage / 10).
+- range_level: STRICTLY one of these values: "A1", "A2", "B1", "B2", "C1", "C2".
+- topic_breadth: N/A
+- precision_level: The accuracy percentage as a string (e.g., "85%").
+- vocabulary_list: A list of notable words used: [{"word": "...", "level": "...", "context": "..."}].
+- assessment: Short feedback in Vietnamese (max 2 sentences). Focus on the CEFR level and accuracy.
 
-**IMPORTANT: Keep assessment very short. No detailed word analysis.**"""
+**IMPORTANT:**
+- Be objective. If the user only says "Hello", it is A1 and 100% accuracy.
+- Keep the assessment concise and encouraging in Vietnamese.
+"""
 
 
 def construct_vocabulary_user_prompt(

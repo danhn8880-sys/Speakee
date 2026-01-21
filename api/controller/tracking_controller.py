@@ -1,36 +1,38 @@
 from datetime import date, datetime
 from fastapi import APIRouter, Request, Query
-from api.schema.api_response_schema import MessageResponse
-from api.schema.session_schema import (
-    StreakResponse,
-    CountTaskResponse,
-    DurationSessionResponse,
-    DailySessionListResponse,
-)
+from api.schema.session_schema import TrackingResponse, StreakResponse
 from api.service import tracking_service
 
 router = APIRouter(tags=["Tracking"])
 
 
-@router.get("/tasks/count", response_model=MessageResponse[CountTaskResponse])
-def get_daily_tasks_count(
+@router.get("/byday", response_model=TrackingResponse)
+def get_tracking_by_day(
     request: Request, date: date = Query(..., description="Date to track (YYYY-MM-DD)")
 ):
-    return tracking_service.get_completed_tasks_count(request.state.auth_id, date)
+    return tracking_service.get_tracking_by_day(request.state.auth_id, date)
 
 
-@router.get("/duration/total", response_model=MessageResponse[DurationSessionResponse])
-def get_daily_duration(
-    request: Request, date: date = Query(..., description="Date to track (YYYY-MM-DD)")
+@router.get("/byweek", response_model=TrackingResponse)
+def get_tracking_by_week(
+    request: Request,
+    date: date = Query(..., description="Any date within the target week (YYYY-MM-DD)"),
 ):
-    return tracking_service.get_total_duration(request.state.auth_id, date)
+    return tracking_service.get_tracking_by_week(request.state.auth_id, date)
 
 
-@router.get("/sessions/list", response_model=MessageResponse[DailySessionListResponse])
-def get_daily_session_list(
-    request: Request, date: date = Query(..., description="Date to track (YYYY-MM-DD)")
+@router.get("/bymonth", response_model=TrackingResponse)
+def get_tracking_by_month(
+    request: Request,
+    month: int = Query(..., ge=1, le=12),
+    year: int = Query(..., ge=2000),
 ):
-    return tracking_service.get_sessions_list_by_date(request.state.auth_id, date)
+    return tracking_service.get_tracking_by_month(request.state.auth_id, month, year)
+
+
+@router.get("/byyear", response_model=TrackingResponse)
+def get_tracking_by_year(request: Request, year: int = Query(..., ge=2000)):
+    return tracking_service.get_tracking_by_year(request.state.auth_id, year)
 
 
 @router.get("/streak", response_model=StreakResponse)
