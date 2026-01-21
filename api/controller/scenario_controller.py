@@ -41,7 +41,7 @@ async def create_scenario(
         expected_result=expected_result,
     )
 
-
+#get user
 @router.get("/byuser", response_model=MessageResponse)
 def get_user_scenarios(request: Request, offset: int = 1, limit: int = 10):
     return scenario_service.get_user_scenarios(request.state.auth_id, offset, limit)
