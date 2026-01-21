@@ -1,3 +1,4 @@
+
 import calendar
 from datetime import date, datetime, time, timedelta
 from typing import Any, Dict, List
@@ -7,6 +8,15 @@ from loguru import logger
 
 from api.schema.api_response_schema import MessageResponse
 from api.schema.diary_schema import StreakResponse
+from api.schema.session_schema import (DailySummaryResponse, DailyTaskStat,
+                                       DailyWeeklyStats,
+                                       MonthlySummaryResponse,
+                                       SessionSimpleStatsResponse,
+                                       TrackingPoint, TrackingResponse,
+                                       WeeklySummaryResponse)
+from module.database.postgre.repository import (session_repository,
+                                                user_repository)
+from api.schema.session_schema import TrackingPoint, TrackingResponse
 from api.schema.session_schema import (
     WeeklySummaryResponse,
     DailyWeeklyStats,
@@ -41,8 +51,7 @@ def _calculate_duration(session) -> float:
 
 def get_tracking_by_day(auth_id: int, target_date: date) -> MessageResponse:
     user_id = _get_user_id(auth_id)
-    if not user_id:
-        return user_id
+    
 
     # Range: Target date 00:00 to 23:59
     start_of_day = datetime.combine(target_date, time.min)
@@ -241,29 +250,6 @@ def get_monthly_streaks(auth_id: int, month: int, year: int) -> StreakResponse:
         if not user_id:
             raise HTTPException(status_code=404, detail="User not found")
 
-def get_tracking_by_day(auth_id: int, target_date: date) -> TrackingResponse:
-    user_id = _get_user_id(auth_id)
-
-    # Range: Target date 00:00 to 23:59
-    start_of_day = datetime.combine(target_date, time.min)
-    end_of_day = datetime.combine(target_date, time.max)
-
-    sessions = session_repository.get_sessions_by_time_range(
-        user_id, start_of_day, end_of_day
-    )
-
-    # Initialize buckets for 24 hours
-    buckets: Dict[int, TrackingPoint] = {
-        h: TrackingPoint(label=f"{h:02}:00", count=0, total_duration=0.0)
-        for h in range(24)
-    }
-
-    total_sessions = 0
-    total_duration = 0.0
-
-    for session in sessions:
-        if not session.start_time:
-            continue
         # Define time range for the given month and year
         start_time = datetime(year, month, 1)
         last_day = calendar.monthrange(year, month)[1]
@@ -282,21 +268,6 @@ def get_tracking_by_day(auth_id: int, target_date: date) -> TrackingResponse:
 
         return StreakResponse(month=month, year=year, streak_count=len(unique_days))
 
-    return TrackingResponse(
-        total_sessions=total_sessions,
-        total_duration=round(total_duration, 2),
-        chart_data=list(buckets.values()),
-    )
-
-
-def get_tracking_by_week(auth_id: int, target_date: date) -> TrackingResponse:
-    user_id = _get_user_id(auth_id)
-    # Range: Start of week (Monday) to End of week (Sunday) containing target_date
-    start_of_week = target_date - timedelta(days=target_date.weekday())
-    end_of_week = start_of_week + timedelta(days=6)
-
-    start_dt = datetime.combine(start_of_week, time.min)
-    end_dt = datetime.combine(end_of_week, time.max)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
 
