@@ -40,8 +40,10 @@ class MinioClient:
     def initialize_buckets(self) -> None:
         """
         Khởi tạo bucket chính khi startup.
-        Tạo bucket nếu chưa tồn tại.
+        Tạo bucket nếu chưa tồn tại và set public policy cho audio-files.
         """
+        import json
+
         bucket_name = settings.MINIO_BUCKET
         try:
             if not self.client.bucket_exists(bucket_name):
@@ -49,8 +51,26 @@ class MinioClient:
                 logger.info(f"✅ Created bucket: {bucket_name}")
             else:
                 logger.info(f"📦 Bucket already exists: {bucket_name}")
+
+            # Set public read policy cho audio-files và pronunciation prefixes
+            policy = {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Principal": {"AWS": "*"},
+                        "Action": ["s3:GetObject"],
+                        "Resource": [
+                            f"arn:aws:s3:::{bucket_name}/{settings.MINIO_AUDIO_FOLDER}/*",
+                            f"arn:aws:s3:::{bucket_name}/pronunciation/*",
+                        ],
+                    }
+                ],
+            }
+            self.client.set_bucket_policy(bucket_name, json.dumps(policy))
+            logger.info(f"✅ Set public read policy for {bucket_name}")
         except S3Error as e:
-            logger.error(f"❌ Error creating bucket {bucket_name}: {e}")
+            logger.error(f"❌ Error initializing bucket {bucket_name}: {e}")
             raise
 
     def upload_audio(

@@ -22,6 +22,7 @@ import { useInitSession, useResumeSession, useCreateSession } from "@/hooks/useS
 import { useWebSocket } from "@/hooks/useWebSocket";
 import LoadingScreen from "@/components/LoadingScreen";
 import { SessionResumeInfo } from "@/services/sessionService";
+import { useAudioPlayer } from "@/context/AudioPlayerContext";
 
 export interface Message {
     id: string;
@@ -57,6 +58,17 @@ export default function ScenarioPage() {
 
     const isPending = isInitPending || isResumePending || isCreatePending;
 
+    // Helper to convert history from API to Message objects
+    const convertHistoryToMessages = (history: any[]): Message[] => {
+        return history.map((item, index) => ({
+            id: `history-${index}-${Date.now()}`,
+            text: item.content,
+            sender: item.role === 'ai' ? 'ai' : 'user',
+            status: 'sent',
+            audioUrl: item.audio_url || undefined,
+        }));
+    };
+
     // Initialize session with resume flow
     useEffect(() => {
         console.log("init session with resume flow");
@@ -75,13 +87,12 @@ export default function ScenarioPage() {
                     // Show modal to ask user if they want to resume
                     setResumeInfo(response.resume_info);
                     setShowResumeModal(true);
-                } else if (response.status === 'new' && response.session_id) {
-                    // New session created
+                } else if ((response.status === 'new' || response.status === 'resumed') && response.session_id) {
+                    // Session created or resumed (history included if resumed)
                     setSessionId(response.session_id);
-                    setSessionError(null);
-                } else if (response.status === 'resumed' && response.session_id) {
-                    // Session resumed
-                    setSessionId(response.session_id);
+                    if (response.history) {
+                        setMessages(convertHistoryToMessages(response.history));
+                    }
                     setSessionError(null);
                 }
             } catch (error) {
@@ -98,6 +109,9 @@ export default function ScenarioPage() {
             const response = await resumeSession(resumeInfo.session_id);
             if (response.session_id) {
                 setSessionId(response.session_id);
+                if (response.history) {
+                    setMessages(convertHistoryToMessages(response.history));
+                }
                 setShowResumeModal(false);
                 setSessionError(null);
             }
@@ -135,11 +149,15 @@ export default function ScenarioPage() {
         connect,
         disconnect,
         startConversation,
+        setMessages,
     } = useWebSocket({
         sessionId,
         scenarioId,
         autoConnect: false, // Manual connect after session is created
     });
+
+    // Audio player for stopping all audio on session end
+    const { stopAllAudio } = useAudioPlayer();
 
     // Auto-connect WebSocket when session is ready
     useEffect(() => {
@@ -156,6 +174,14 @@ export default function ScenarioPage() {
             setIsReadyToStart(true);
         }
     }, [connectionState, isReadyToStart, messages.length]);
+
+    // Tự động Bắt đầu cho các session được resume (đã có lịch sử chat)
+    useEffect(() => {
+        if (connectionState === 'connected' && !isConversationStarting && messages.length > 0) {
+            console.log('[ScenarioPage] Resumed session with history, auto-starting conversation UI');
+            setIsConversationStarting(true);
+        }
+    }, [connectionState, isConversationStarting, messages.length]);
 
     // Handler khi bấm nút "Bắt đầu"
     const handleStartConversation = async () => {
@@ -191,7 +217,8 @@ export default function ScenarioPage() {
     // AI is "typing" if last message is from AI and status is "processing"
     const isAiTyping = messages.length > 0 &&
         messages[messages.length - 1]?.sender === 'ai' &&
-        messages[messages.length - 1]?.status === 'processing';
+        (messages[messages.length - 1]?.status === 'processing' ||
+            messages[messages.length - 1]?.status === 'streaming');
 
     // Conversation has started (user clicked "Bắt đầu")
     const conversationStarted = isConversationStarting;
@@ -255,6 +282,9 @@ export default function ScenarioPage() {
         .slice(-1)[0]?.suggestion;
 
     const handleFinishSession = () => {
+        // Stop all playing audio first
+        stopAllAudio();
+
         // Stop recording/connection if active
         if (isRecording) {
             stopRecording();
@@ -410,7 +440,7 @@ export default function ScenarioPage() {
                     >
                         <div className="mb-4 -mt-4 overflow-hidden">
                             <div className="pt-2 space-y-4">
-                                <div className="p-4 border border-gray-100 bg-gray-50 rounded-xl">
+                                <div className="p-4 border border-gray-100 bg-gray-50 rounded-xl max-h-[60vh] overflow-y-auto">
                                     <h4 className="mb-3 font-bold text-gray-900">
                                         Gợi ý trả lời
                                     </h4>

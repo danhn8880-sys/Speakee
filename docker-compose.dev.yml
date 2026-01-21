@@ -73,16 +73,21 @@ services:
   frontend-dev:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.dev
       args:
         - VITE_PRODUCTION=true
+        - VITE_BASE_URL_PRODUCTION=/api/v1
+        - VITE_BASE_URL_DEV=/api/v1
+        - VITE_WEBSOCKET_URL_PRODUCTION=/api/v1
+        - VITE_WEBSOCKET_URL_DEV=/api/v1
+        - VITE_GOOGLE_CLIENT_ID=815505953356-9hsajaj2tvmi5l4irtta565k5u8fllgi.apps.googleusercontent.com
     image: speakee-web-dev:latest
     pull_policy: build
     container_name: speakee-web-dev
     ports:
       - "3031:80"
-    env_file:
-      - frontend/.env.dev
+    # API_BACKEND is set in Dockerfile.dev (api-dev:8000)
+    # Can override here if needed: environment: - API_BACKEND=api-dev:8000
     networks:
       - speakee-dev-network
     depends_on:

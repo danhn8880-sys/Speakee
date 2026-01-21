@@ -1,7 +1,8 @@
 import numpy as np
 import triton_python_backend_utils as pb_utils
 import torch
-from transformers import WhisperForConditionalGeneration, WhisperTokenizer
+import os
+from transformers import WhisperForConditionalGeneration, WhisperTokenizer, WhisperFeatureExtractor
 
 
 class TritonPythonModel:
@@ -9,11 +10,24 @@ class TritonPythonModel:
         """Initialize Whisper model and tokenizer"""
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         
-        model_name = "openai/whisper-base.en"
+        model_name = os.getenv("WHISPER_MODEL_ID", "")
         print(f"Loading Whisper model: {model_name}")
         
-        self.model = WhisperForConditionalGeneration.from_pretrained(model_name).to(self.device)
+        self.model = WhisperForConditionalGeneration.from_pretrained(
+            model_name, 
+            torch_dtype=torch.float16 if self.device == "cuda" else torch.float32,
+            use_safetensors=True
+        ).to(self.device)
+        
+        # Optimization: Use BetterTransformer if available (PyTorch 2.0+)
+        try:
+            self.model = self.model.to_bettertransformer()
+            print("Optimized Whisper model with BetterTransformer")
+        except:
+            pass
+
         self.tokenizer = WhisperTokenizer.from_pretrained(model_name)
+        self.feature_extractor = WhisperFeatureExtractor.from_pretrained(model_name)
         
         print(f"Whisper model loaded on {self.device}")
         print(f"Vocab size: {self.tokenizer.vocab_size}")
@@ -24,12 +38,17 @@ class TritonPythonModel:
         
         for request in requests:
             try:
-                # Get input features (mel spectrogram)
-                input_tensor = pb_utils.get_input_tensor_by_name(request, "input_features")
-                input_features = input_tensor.as_numpy()
+                # Get raw audio input
+                input_tensor = pb_utils.get_input_tensor_by_name(request, "audio_data")
+                audio_data = input_tensor.as_numpy().squeeze()
                 
-                # Convert to torch tensor
-                input_features_torch = torch.from_numpy(input_features).to(self.device)
+                # Preprocess with feature extractor
+                # Note: WhisperFeatureExtractor expects raw audio at 16000Hz
+                inputs = self.feature_extractor(audio_data, sampling_rate=16000, return_tensors="pt")
+                input_features = inputs.input_features
+                
+                # Move to device and cast
+                input_features_torch = input_features.to(self.device, dtype=self.model.dtype)
                 
                 # Generate token IDs
                 with torch.no_grad():

@@ -29,63 +29,77 @@ def calculate_pronunciation_score(
 
 def format_errors_and_score(
     errors: List[Dict[str, Any]],
-    word_map: Dict[str, List[int]],
+    word_locations: List[Dict[str, Any]],
     ref_list: List[str],
 ) -> dict:
-    """Format alignment errors and calculate score"""
-    if not errors:
-        return {
-            "status": "perfect",
-            "message": "Tuyệt vời! Không phát hiện lỗi sai nào.",
-            "errors": {},
-            "overall_score": 10.0,  # Changed to 10-point scale
-        }
+    """
+    Format alignment errors and calculate score with detailed word-level feedback
 
-    # Build index_to_word_map
-    index_to_word_map = {}
-    for word, indices in word_map.items():
-        for idx in indices:
-            index_to_word_map[idx] = word
+    Args:
+        errors: Alignment errors
+        word_locations: List of word info [{'word': 'THE', 'start_index': 0, 'end_index': 2, 'phonemes': [...]}]
+        ref_list: Full reference phoneme list
+    """
 
-    # Group errors by word
-    error_by_word = {}
+    # 1. Initialize Word Feedback List
+    words_feedback = []
+
+    # Map index to word info for error lookup
+    # Because word_locations are ordered and cover the whole ref_list disjointly (mostly),
+    # we can map each index to a specific word index in word_locations
+    index_to_word_idx = {}
+    for w_idx, w_info in enumerate(word_locations):
+        for p_idx in range(w_info["start_index"], w_info["end_index"]):
+            index_to_word_idx[p_idx] = w_idx
+
+    # 2. Map errors to specific words
+    errors_by_word_idx = {}
     for error in errors:
-        word_name = index_to_word_map.get(error["ref_index"])
+        ref_idx = error.get("ref_index")
+        if ref_idx is not None and ref_idx in index_to_word_idx:
+            w_idx = index_to_word_idx[ref_idx]
+            if w_idx not in errors_by_word_idx:
+                errors_by_word_idx[w_idx] = []
+            errors_by_word_idx[w_idx].append(error)
 
-        if word_name not in error_by_word:
-            error_by_word[word_name] = []
+    # 3. Build simplified feedback for each word
+    error_count = 0
 
-        err_type = error["type"]
+    for w_idx, w_info in enumerate(word_locations):
+        word_text = w_info["word"]
+        w_errors = errors_by_word_idx.get(w_idx, [])
+        word_phonemes = w_info["phonemes"]
 
-        # Safe access to phoneme chunks
-        ref_phonemes_list = error.get("ref_phonemes", [])
-        hyp_phonemes_list = error.get("hyp_phonemes", [])
+        is_error = len(w_errors) > 0
+        if is_error:
+            error_count += 1
 
-        ref_phonemes = " ".join(ref_phonemes_list)
-        hyp_phonemes = " ".join(hyp_phonemes_list)
+        words_feedback.append(
+            {
+                "word": word_text,
+                "index": w_idx,
+                "is_error": is_error,
+                "ipa": "".join(word_phonemes) if is_error else None,
+                "audio_url": None,  # Will be filled by TritonClient for error words
+            }
+        )
 
-        if err_type == "substitute":
-            error_by_word[word_name].append(
-                f"bạn đã phát âm /{ref_phonemes}/ thành âm /{hyp_phonemes}/"
-            )
-        elif err_type == "delete":
-            error_by_word[word_name].append(f"bạn đã thiếu âm /{ref_phonemes}/")
-        elif err_type == "insert":
-            error_by_word[word_name].append(f"bạn đã thêm âm /{hyp_phonemes}/")
-
-    # Format error descriptions
-    error_descriptions = {
-        word: ", ".join(err_list) for word, err_list in error_by_word.items()
-    }
-
-    # Calculate score
+    # 4. Calculate overall score
     overall_score = calculate_pronunciation_score(errors, len(ref_list))
 
+    # Determine overall status
+    status = "perfect" if not errors else "error"
+    message = (
+        "Tuyệt vời! Không phát hiện lỗi sai nào."
+        if status == "perfect"
+        else f"Phát hiện {error_count} từ chưa chuẩn."
+    )
+
     return {
-        "status": "error",
-        "message": f"Phát hiện {len(error_descriptions)} từ phát âm sai.",
-        "errors": error_descriptions,
+        "status": status,
+        "message": message,
         "overall_score": overall_score,
+        "words": words_feedback,
     }
 
 
