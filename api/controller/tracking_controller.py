@@ -1,38 +1,39 @@
 from datetime import date, datetime
 from fastapi import APIRouter, Request, Query
-from api.schema.session_schema import TrackingResponse, StreakResponse
+from api.schema.api_response_schema import MessageResponse
+from api.schema.session_schema import (
+    TrackingResponse,
+    StreakResponse,
+    WeeklyTaskCountResponse,
+    WeeklyScoreResponse,
+    MonthlySummaryResponse,
+)
 from api.service import tracking_service
 
 router = APIRouter(tags=["Tracking"])
 
 
-@router.get("/byday", response_model=TrackingResponse)
-def get_tracking_by_day(
-    request: Request, date: date = Query(..., description="Date to track (YYYY-MM-DD)")
-):
-    return tracking_service.get_tracking_by_day(request.state.auth_id, date)
-
-
-@router.get("/byweek", response_model=TrackingResponse)
-def get_tracking_by_week(
-    request: Request,
-    date: date = Query(..., description="Any date within the target week (YYYY-MM-DD)"),
-):
-    return tracking_service.get_tracking_by_week(request.state.auth_id, date)
-
-
-@router.get("/bymonth", response_model=TrackingResponse)
-def get_tracking_by_month(
+@router.get("/monthly/summary", response_model=MessageResponse[MonthlySummaryResponse])
+def get_monthly_summary(
     request: Request,
     month: int = Query(..., ge=1, le=12),
     year: int = Query(..., ge=2000),
 ):
-    return tracking_service.get_tracking_by_month(request.state.auth_id, month, year)
+    return tracking_service.get_monthly_summary(request.state.auth_id, month, year)
 
 
-@router.get("/byyear", response_model=TrackingResponse)
-def get_tracking_by_year(request: Request, year: int = Query(..., ge=2000)):
-    return tracking_service.get_tracking_by_year(request.state.auth_id, year)
+@router.get("/tasks/weekly", response_model=MessageResponse[WeeklyTaskCountResponse])
+def get_weekly_tasks(
+    request: Request, date: date = Query(..., description="Date to track (YYYY-MM-DD)")
+):
+    return tracking_service.get_weekly_task_counts(request.state.auth_id, date)
+
+
+@router.get("/scores/weekly", response_model=MessageResponse[WeeklyScoreResponse])
+def get_weekly_scores(
+    request: Request, date: date = Query(..., description="Date to track (YYYY-MM-DD)")
+):
+    return tracking_service.get_weekly_scores(request.state.auth_id, date)
 
 
 @router.get("/streak", response_model=StreakResponse)
