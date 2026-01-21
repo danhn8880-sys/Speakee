@@ -6,7 +6,7 @@ import { AudioQueuePlayer } from './audioPlayer';
 export interface ConversationMessage {
     type: 'connected' | 'ai_response' | 'transcript' | 'status' | 'not_relevant' | 
           'audio_start' | 'audio_end' | 'start_conversation_ack' | 'error' | 'pong' | 'suggestion' |
-          'ai_streaming_start' | 'ai_streaming_end' | 'sentence_chunk';
+          'ai_streaming_start' | 'ai_streaming_end' | 'sentence_chunk' | 'task_completed';
     content?: string;
     text?: string;
     audio_base64?: string;
@@ -23,6 +23,10 @@ export interface ConversationMessage {
     total_sentences?: number;
     is_last?: boolean;
     total_audio_bytes?: number;
+    // Task completion fields
+    newly_completed_tasks?: string[];
+    all_completed_tasks?: string[];
+    total_tasks?: number;
 }
 
 export interface ConversationHandlers {
@@ -41,6 +45,8 @@ export interface ConversationHandlers {
     onSentenceChunk?: (text: string, audioBase64: string, index: number, total: number, isLast: boolean) => void;
     onStreamingStart?: (totalSentences: number) => void;
     onStreamingEnd?: (totalBytes: number) => void;
+    // Task completion
+    onTaskCompleted?: (newlyCompleted: string[], allCompleted: string[], totalTasks: number, explanation?: string) => void;
 }
 
 export class ConversationService {
@@ -344,6 +350,18 @@ export class ConversationService {
                     case 'ai_streaming_end':
                         console.log('[ConversationService] AI streaming ended, total bytes:', message.total_audio_bytes);
                         this.queueEndSignal(message.total_audio_bytes);
+                        break;
+                    
+                    case 'task_completed':
+                        console.log('[ConversationService] Task completed:', message.newly_completed_tasks);
+                        if (this.handlers.onTaskCompleted) {
+                            this.handlers.onTaskCompleted(
+                                message.newly_completed_tasks || [],
+                                message.all_completed_tasks || [],
+                                message.total_tasks || 0,
+                                message.explanation
+                            );
+                        }
                         break;
                 }
             } catch (error) {

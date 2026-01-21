@@ -12,6 +12,9 @@ class ScenarioResponse(BaseModel):
     extra_description: Optional[str] = None
     expected_result: Optional[List[str]] = []
 
+    class Config:
+        from_attributes = True
+
 
 class ScenarioRequest(BaseModel):
     title: str
