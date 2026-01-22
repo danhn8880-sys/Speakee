@@ -7,13 +7,7 @@ import re
 from typing import Optional, Dict, List
 from loguru import logger
 
-# Use eng-to-ipa for fast offline IPA conversion
-try:
-    import eng_to_ipa as ipa
-    HAS_ENG_TO_IPA = True
-except ImportError:
-    HAS_ENG_TO_IPA = False
-    logger.warning("eng-to-ipa not installed")
+import eng_to_ipa as ipa
 
 # ============= Configuration =============
 
@@ -123,9 +117,7 @@ async def get_ipa_from_llm(text: str) -> Optional[Dict[str, List[str]]]:
     try:
         logger.info(f"Generating IPA from text: '{text}'")
         
-        if not HAS_ENG_TO_IPA:
-            logger.error("eng-to-ipa not available")
-            return None
+
         
         ipa_map = parse_word_ipa(text)
         logger.info(f"✓ IPA generated: {ipa_map}")
