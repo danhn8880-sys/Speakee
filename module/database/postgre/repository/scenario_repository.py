@@ -1,4 +1,3 @@
-
 from fastapi_sqlalchemy import db
 from ..tables import Scenario, Session, ScenarioType
 import json
@@ -96,7 +95,6 @@ def get_scenario(id: int):
     return db.session.query(Scenario).filter(Scenario.id == id).one_or_none()
 
 
-
 def delete_scenario(id: int):
     try:
         result = db.session.query(Scenario).filter(Scenario.id == id).delete()
@@ -107,15 +105,20 @@ def delete_scenario(id: int):
         raise
 
 
-def get_scenarios_by_type(type_id: int, skip: int = 0, limit: int = 10):
-    return (
-        db.session.query(Scenario)
-        .filter(Scenario.type_id == type_id)
-        .order_by(desc(Scenario.id))
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
+def get_scenarios_by_type(
+    type_id: int, skip: int = 0, limit: int = 10, search: str = None
+):
+    query = db.session.query(Scenario).filter(Scenario.type_id == type_id)
+
+    if search:
+        search_filter = or_(
+            Scenario.title.ilike(f"%{search}%"),
+            Scenario.ai_role.ilike(f"%{search}%"),
+            Scenario.user_role.ilike(f"%{search}%"),
+        )
+        query = query.filter(search_filter)
+
+    return query.order_by(desc(Scenario.id)).offset(skip).limit(limit).all()
 
 
 def get_scenario_by_session_id(session_id: int):

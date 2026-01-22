@@ -272,10 +272,12 @@ def get_system_scenarios(
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
 
-def get_scenarios_by_type(type_id: int, offset: int = 1, limit: int = 10):
+def get_scenarios_by_type(
+    type_id: int, offset: int = 1, limit: int = 10, search: Optional[str] = None
+):
     try:
         skip = (offset - 1) * limit
-        data = scenario_repository.get_scenarios_by_type(type_id, skip, limit)
+        data = scenario_repository.get_scenarios_by_type(type_id, skip, limit, search)
         if not data:
             return MessageResponse(
                 status_code=404, is_successful=False, data="Not found any scenarios"
