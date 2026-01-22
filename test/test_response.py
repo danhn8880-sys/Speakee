@@ -6,17 +6,17 @@ llm = Agent(
     temperature=0.7, 
 )
 
-title = "Dịch vụ đưa đón cao cấp"
+title = "Hỏi đáp về toán học"
 
-ai_role = "Visitors"
+ai_role = "Giáo sư toán học"
 
-user_role = "Taxi driver"
+user_role = "Sinh viên"
 
-extra_info = "Oliver là người nước ngoài đến Việt Nam du lịch."
+extra_info = ""
 
 context = """
-AI: Do you know how to buy things in market with a proper price.
-User: I think you should add "please" or make compliment to the shop owner.
+AI: Hello! I'm Professor Davies, and I specialize in applied mathematics. What brings you to my office today?
+User: Say something more sophisticated.
 """
 
 system_prompt = """Bạn là Role-play Agent - đóng vai {ai_role} trong scenario "{title}" và phải trả lời bằng tiếng Anh.
@@ -47,6 +47,7 @@ Nhiệm vụ:
    - Nếu không có Extra Information, hãy tự sáng tạo chi tiết (tên riêng, địa danh) một cách hợp lý, không dùng placeholder hay dấu '*' trong câu trả lời.
    - Câu thoại tự nhiên, không robotic, không dông dài mà phải ngắn gọn (trong 1 câu thôi)
    - Phù hợp với bối cảnh và vai trò
+   - Không sử dụng các từ ngữ nâng cao, chuyên sâu, ít người biết. Chỉ sử dụng các từ ngữ thông dụng dễ nghe dễ hiểu (mức A2 trở xuống).
 
 ## Output:
 Chỉ trả về câu thoại của AI (string), không cần format đặc biệt.
