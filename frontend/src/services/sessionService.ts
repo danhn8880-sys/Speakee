@@ -45,26 +45,30 @@ export interface SessionInitResponse {
 export interface PaginationParams {
   page?: number;
   limit?: number;
+  date?: string; // YYYY-MM-DD format
 }
 
 export const sessionApi = {
   getAll: async (params?: PaginationParams) => {
-    const requestParams = {
+    const requestParams: Record<string, any> = {
       page: params?.page || 1,
       limit: params?.limit || 12,
     };
+    if (params?.date) {
+      requestParams.date = params.date;
+    }
     console.log('📡 Fetching sessions with params:', requestParams);
-    
+
     // Mock data for testing
     if (USE_MOCK_DATA) {
       const { page, limit } = requestParams;
-      
+
       // Simulate API delay
       await new Promise(resolve => setTimeout(resolve, 800));
-      
+
       const data = generateMockSessions(page, limit);
       const total = TOTAL_MOCK_SESSIONS;
-      
+
       // Only return data if within bounds
       if ((page - 1) * limit >= total) {
         console.log('📦 Mock sessions response: No more data');
@@ -74,31 +78,31 @@ export const sessionApi = {
           message: 'No more data',
         };
       }
-      
+
       console.log('📦 Mock sessions response:', {
         success: true,
         count: data.length,
         params: requestParams,
         note: 'MOCK DATA - Backend not called'
       });
-      
+
       return {
         is_successful: true,
         data,
         message: 'Success (Mock)',
       };
     }
-    
+
     const res = await axiosClient.get<ApiResponse<Session[]>>('/session', {
       params: requestParams,
     });
-    
+
     console.log('📦 Sessions response:', {
       success: res.data.is_successful,
       count: Array.isArray(res.data.data) ? res.data.data.length : 0,
       params: requestParams
     });
-    
+
     return res.data;
   },
 
@@ -138,4 +142,3 @@ export const sessionApi = {
     return res.data;
   },
 };
-  

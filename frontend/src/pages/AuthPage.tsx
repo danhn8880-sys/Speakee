@@ -80,8 +80,8 @@ export default function AuthPage() {
             <button
               onClick={() => setActiveTab("login")}
               className={`flex-1 py-4 px-6 text-sm font-medium transition-all duration-300 relative ${activeTab === "login"
-                  ? "text-primary-600"
-                  : "text-gray-500 hover:text-gray-800"
+                ? "text-primary-600"
+                : "text-gray-500 hover:text-gray-800"
                 }`}
             >
               Login
@@ -92,8 +92,8 @@ export default function AuthPage() {
             <button
               onClick={() => setActiveTab("register")}
               className={`flex-1 py-4 px-6 text-sm font-medium transition-all duration-300 relative ${activeTab === "register"
-                  ? "text-primary-600"
-                  : "text-gray-500 hover:text-gray-800"
+                ? "text-primary-600"
+                : "text-gray-500 hover:text-gray-800"
                 }`}
             >
               Register
@@ -104,8 +104,8 @@ export default function AuthPage() {
             <button
               onClick={() => setActiveTab("reset")}
               className={`flex-1 py-4 px-6 text-sm font-medium transition-all duration-300 relative ${activeTab === "reset"
-                  ? "text-primary-600"
-                  : "text-gray-500 hover:text-gray-800"
+                ? "text-primary-600"
+                : "text-gray-500 hover:text-gray-800"
                 }`}
             >
               Reset
@@ -176,7 +176,6 @@ export default function AuthPage() {
                     onError={handleGoogleError}
                     theme="outline"
                     size="large"
-                    width="100%"
                   />
                 </div>
               </form>

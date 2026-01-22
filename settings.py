@@ -12,7 +12,8 @@ load_dotenv()
 origins = [
     o.strip()
     for o in os.getenv(
-        "BACKEND_CORS_ORIGINS", "http://localhost:5173, http://localhost:3000"
+        "BACKEND_CORS_ORIGINS",
+        "http://localhost:5173, http://localhost:3000, http://localhost:3002",
     ).split(",")
     if o.strip()
 ]
@@ -123,7 +124,6 @@ class Settings(BaseSettings):
     def MINIO_BUCKET(self) -> str:
         """Bucket chính dựa trên môi trường: speakee-dev hoặc speakee-prod"""
         return "speakee-dev" if self.ENVIRONMENT == "development" else "speakee-prod"
-
 
     # Public URL for client access (use domain instead of localhost)
     MINIO_PUBLIC_URL: str = os.getenv("MINIO_PUBLIC_URL")
