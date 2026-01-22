@@ -1,9 +1,9 @@
 
 from fastapi_sqlalchemy import db
-from sqlalchemy import DateTime, desc
-from datetime import datetime, timedelta
+from sqlalchemy import DateTime, desc, or_
+from datetime import datetime, timedelta, date
 from ..tables import Session, Scenario
-
+from typing import Optional
 
 def create_session(data: Session):
     try:
@@ -16,16 +16,22 @@ def create_session(data: Session):
         raise
 
 
-def get_all_sessions(user_id: int, skip: int = 0, limit: int = 10):
+def get_all_sessions(user_id: int, skip: int = 0, limit: int = 10, _date: Optional[date] = None):
     """Lấy danh sách session của user có phân trang"""
-    return (
-        db.session.query(Session)
-        .filter(Session.user_id == user_id)
-        .order_by(desc(Session.end_time), desc(Session.id))
+    query = db.session.query(Session).filter(Session.user_id == user_id)
+
+    if _date:
+        from sqlalchemy import cast, Date
+        query = query.filter(cast(Session.start_time, Date) == _date)
+
+    sessions = (
+        query.order_by(desc(Session.end_time), desc(Session.id))
         .offset(skip)
         .limit(limit)
         .all()
     )
+    
+    return sessions
 
 
 def get_session(session_id: int, user_id: int):
