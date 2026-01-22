@@ -6,6 +6,9 @@ from api.schema.session_schema import (
 )
 from api.schema.api_response_schema import MessageResponse
 from api.service import session_service
+from typing import Optional
+from datetime import date
+from fastapi import Query
 
 router = APIRouter(tags=["Session"])
 
@@ -34,8 +37,8 @@ def create_session(data: SessionRequest, request: Request):
 
 
 @router.get("", response_model=MessageResponse)
-def get_all_sessions(request: Request, offset: int = 1, limit: int = 10):
-    return session_service.get_all_sessions(request.state.auth_id, offset, limit)
+def get_all_sessions(request: Request, offset: int = 1, limit: int = 10, date: Optional[date] = Query(None, description="Date to track (YYYY-MM-DD)")):
+    return session_service.get_all_sessions(request.state.auth_id, offset, limit, date)
 
 
 @router.get("/byscenario/{id}", response_model=MessageResponse)

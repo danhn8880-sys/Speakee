@@ -2,8 +2,8 @@
 Đây là file để xử lý logic session
 """
 
-from datetime import datetime
-
+from datetime import datetime, date
+from typing import Optional
 from fastapi import HTTPException
 from loguru import logger
 from sqlalchemy.exc import SQLAlchemyError
@@ -177,7 +177,7 @@ def create_session(data: SessionRequest, auth_id: int):
         raise HTTPException(status_code=500, detail="Database error")
 
 
-def get_all_sessions(auth_id: int, offset: int = 1, limit: int = 10):
+def get_all_sessions(auth_id: int, offset: int = 1, limit: int = 10, date: Optional[date] = None):
     try:
         user_id = user_repository.get_user_id_by_auth_id(auth_id)
         if not user_id:
@@ -187,7 +187,7 @@ def get_all_sessions(auth_id: int, offset: int = 1, limit: int = 10):
 
         # 1. Tính toán skip và lấy data phân trang từ Repository
         skip = (offset - 1) * limit
-        sessions_data = session_repository.get_all_sessions(user_id, skip, limit)
+        sessions_data = session_repository.get_all_sessions(user_id, skip, limit, date)
 
         if not sessions_data:
             return MessageResponse(
@@ -222,6 +222,7 @@ def get_all_sessions(auth_id: int, offset: int = 1, limit: int = 10):
                     end_time=session.end_time,
                     scenario=scenario_info,
                     overall_score=overall_score,
+                    
                 )
             )
 
