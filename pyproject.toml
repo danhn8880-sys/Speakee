@@ -30,13 +30,14 @@ dependencies = [
     "scipy>=1.14.1",
     "jiwer>=3.1.0",
     "librosa>=0.10.0",
-    "llvmlite==0.45.1",  
+    "llvmlite==0.45.1",
     "pywebpush>=2.2.0",
     "loguru>=0.7.3",
     "rich>=14.2.0",
     "numpy>=2.3.5",
     "setuptools>=80.9.0",
     "bcrypt<4.1.0",
+    "eng-to-ipa>=0.0.2",
 ]
 
 [tool.hatch.build.targets.wheel]

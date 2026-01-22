@@ -2,6 +2,7 @@ import numpy as np
 import triton_python_backend_utils as pb_utils
 import torch
 import os
+import time
 from transformers import WhisperForConditionalGeneration, WhisperTokenizer, WhisperFeatureExtractor
 
 
@@ -38,23 +39,30 @@ class TritonPythonModel:
         
         for request in requests:
             try:
+                total_start = time.time()
+                
                 # Get raw audio input
                 input_tensor = pb_utils.get_input_tensor_by_name(request, "audio_data")
                 audio_data = input_tensor.as_numpy().squeeze()
                 
                 # Preprocess with feature extractor
+                preprocess_start = time.time()
                 # Note: WhisperFeatureExtractor expects raw audio at 16000Hz
                 inputs = self.feature_extractor(audio_data, sampling_rate=16000, return_tensors="pt")
                 input_features = inputs.input_features
                 
                 # Move to device and cast
                 input_features_torch = input_features.to(self.device, dtype=self.model.dtype)
+                print(f"⏱️ [DEBUG] Whisper preprocessing (feature extraction): {time.time() - preprocess_start:.4f}s")
                 
                 # Generate token IDs
+                generate_start = time.time()
                 with torch.no_grad():
                     predicted_ids = self.model.generate(input_features_torch)
+                print(f"⏱️ [DEBUG] Whisper model.generate: {time.time() - generate_start:.4f}s")
                 
                 # Decode to text
+                decode_start = time.time()
                 transcription = self.tokenizer.batch_decode(
                     predicted_ids,
                     skip_special_tokens=True
@@ -62,8 +70,10 @@ class TritonPythonModel:
                 
                 # Clean up text
                 transcription = transcription.strip()
+                print(f"⏱️ [DEBUG] Whisper decode: {time.time() - decode_start:.4f}s")
                 
                 print(f"Whisper transcription: '{transcription}'")
+                print(f"⏱️ [DEBUG] Whisper total inference time: {time.time() - total_start:.4f}s")
                 
                 # Create output tensor (text as bytes)
                 text_bytes = transcription.encode('utf-8')
