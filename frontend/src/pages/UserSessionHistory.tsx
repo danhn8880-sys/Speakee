@@ -230,7 +230,7 @@ export default function HistoryPage() {
 
     const applyDateFilter = () => {
         if (!pickerValue) return;
-        setActiveFilter({ type: granularity, value: pickerValue });
+        setActiveFilter({ type: 'day', value: pickerValue });
         setDatePickerOpen(false);
     };
 
@@ -299,35 +299,10 @@ export default function HistoryPage() {
 
                             {datePickerOpen && (
                                 <div className="absolute right-0 mt-12 w-64 bg-white border rounded-lg shadow-md p-3 z-30">
-                                    <div className="mb-2 text-sm font-medium">Lọc theo</div>
-                                    <div className="flex items-center gap-2 mb-3">
-                                        <label className={`px-2 py-1 rounded ${granularity === 'day' ? 'bg-primary-100' : ''}`}>
-                                            <input type="radio" name="gran" checked={granularity === 'day'} onChange={() => setGranularity('day')} /> Ngày
-                                        </label>
-                                        <label className={`px-2 py-1 rounded ${granularity === 'month' ? 'bg-primary-100' : ''}`}>
-                                            <input type="radio" name="gran" checked={granularity === 'month'} onChange={() => setGranularity('month')} /> Tháng
-                                        </label>
-                                        <label className={`px-2 py-1 rounded ${granularity === 'year' ? 'bg-primary-100' : ''}`}>
-                                            <input type="radio" name="gran" checked={granularity === 'year'} onChange={() => setGranularity('year')} /> Năm
-                                        </label>
-                                    </div>
+                                    <div className="mb-2 text-sm font-medium">Lọc theo ngày</div>
 
                                     <div className="mb-3">
-                                        {granularity === 'day' && (
-                                            <input type="date" className="w-full p-2 border rounded" value={pickerValue} onChange={(e) => setPickerValue(e.target.value)} />
-                                        )}
-                                        {granularity === 'month' && (
-                                            <input type="month" className="w-full p-2 border rounded" value={pickerValue} onChange={(e) => setPickerValue(e.target.value)} />
-                                        )}
-                                        {granularity === 'year' && (
-                                            <select className="w-full p-2 border rounded" value={pickerValue} onChange={(e) => setPickerValue(e.target.value)}>
-                                                <option value="">Chọn năm</option>
-                                                {Array.from({ length: 6 }).map((_, i) => {
-                                                    const y = 2025 - i;
-                                                    return <option key={y} value={`${y}`}>{y}</option>
-                                                })}
-                                            </select>
-                                        )}
+                                        <input type="date" className="w-full p-2 border rounded" value={pickerValue} onChange={(e) => setPickerValue(e.target.value)} />
                                     </div>
 
                                     <div className="flex justify-between gap-2">
@@ -337,53 +312,6 @@ export default function HistoryPage() {
                                 </div>
                             )}
                         </div>
-                    </div>
-                </div>
-
-                <div className="flex items-center gap-3 mb-4 flex-wrap">
-                    {['All', 'Grab Support', 'Interview', 'Staff - Boss', 'Colleague'].map((category) => (
-                        <button
-                            key={category}
-                            onClick={() => setCategoryFilter(category)}
-                            className={`px-3 py-1 rounded-full text-sm transition-colors ${categoryFilter === category
-                                ? 'bg-primary-600 text-white'
-                                : 'bg-gray-100 hover:bg-gray-200'
-                                }`}
-                        >
-                            {category}
-                        </button>
-                    ))}
-                    <div className="relative">
-                        <button
-                            onClick={() => setCustomOpen((s) => !s)}
-                            aria-expanded={customOpen}
-                            className="bg-gray-100 px-3 py-1 rounded-full text-sm flex items-center gap-2"
-                        >
-                            Custom scenario
-                            <svg
-                                className={`w-3 h-3 transition-transform ${customOpen ? 'rotate-180' : ''}`}
-                                viewBox="0 0 20 20"
-                                fill="currentColor"
-                            >
-                                <path d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.27a.75.75 0 01.02-1.06z" />
-                            </svg>
-                        </button>
-
-                        {customOpen && (
-                            <div className="absolute right-0 md:left-0 mt-2 w-56 bg-white border rounded-lg shadow-md p-2 z-20">
-                                {customOptions.map((opt) => (
-                                    <label key={opt} className="flex items-center gap-2 p-2 rounded hover:bg-gray-50">
-                                        <input
-                                            type="checkbox"
-                                            checked={checked.includes(opt)}
-                                            onChange={() => toggleChecked(opt)}
-                                            className="w-4 h-4 rounded text-primary-600"
-                                        />
-                                        <span className="text-sm text-gray-700">{opt}</span>
-                                    </label>
-                                ))}
-                            </div>
-                        )}
                     </div>
                 </div>
 
