@@ -28,6 +28,7 @@ class PronunciationAssessmentResult:
     errors: dict
     overall_score: float
     audio_urls: dict
+    words: list = None  # List of word-level assessment details
 
 
 class PronunciationMixin:
@@ -190,8 +191,8 @@ class PronunciationMixin:
                 f"✓ Assessment complete: {result['status']}, score={result['overall_score']}"
             )
 
-            # STEP 5: TTS + MinIO Upload for Mispronounced Words
-            logger.info("STEP 5: Generate TTS audio for mispronounced words")
+            # STEP 5: TTS + MinIO Upload for Mispronounced Words (PARALLEL)
+            logger.info("STEP 5: Generate TTS audio for mispronounced words (parallel)")
             audio_urls = {}
 
             if errors:
@@ -201,55 +202,54 @@ class PronunciationMixin:
                     logger.info(f"Mispronounced: {', '.join(mispronounced_words)}")
 
                     minio_client = MinioClient.get_instance()
-                    temp_audio_dir = tempfile.mkdtemp(prefix="pronunciation_")
-
+                    
+                    # Separate words that need TTS vs already cached
+                    words_need_tts = []
                     for word in mispronounced_words:
                         word_lower = word.lower()
-                        temp_audio_path = os.path.join(
-                            temp_audio_dir, f"{word_lower}.wav"
-                        )
-                        # Object name với folder prefix đã bao gồm từ settings
                         minio_object_name = f"{settings.MINIO_AUDIO_FOLDER}/pronunciation/{word_lower}.wav"
-
-                        # Check if already exists in MinIO
+                        
                         if minio_client.audio_exists(minio_object_name):
                             logger.info(f"✓ Audio exists in MinIO: {minio_object_name}")
-                            audio_url = minio_client.get_public_audio_url(
-                                minio_object_name
-                            )
+                            audio_url = minio_client.get_public_audio_url(minio_object_name)
                             audio_urls[word] = audio_url
                         else:
-                            # Generate TTS audio
+                            words_need_tts.append(word)
+                    
+                    # Generate TTS for words not in cache (PARALLEL)
+                    if words_need_tts:
+                        logger.info(f"⚡ Generating TTS for {len(words_need_tts)} words in parallel...")
+                        
+                        async def generate_and_upload(word: str):
+                            """Generate TTS and upload to MinIO for a single word"""
+                            word_lower = word.lower()
                             try:
                                 audio_bytes = await self.get_speech_from_word(word_lower)
-
-                                # Save temp file
-                                with open(temp_audio_path, "wb") as f:
-                                    f.write(audio_bytes)
-
                                 logger.info(f"✓ TTS audio created: {word}")
-
-                                # Upload to MinIO (use object name without prefix, upload_audio will add it)
+                                
+                                # Upload to MinIO
                                 full_object_name = minio_client.upload_audio(
                                     file_data=audio_bytes,
                                     object_name=f"pronunciation/{word_lower}.wav",
                                     content_type="audio/wav",
                                 )
-
-                                # Get public URL using full object name returned from upload
-                                audio_url = minio_client.get_public_audio_url(
-                                    full_object_name
-                                )
-                                audio_urls[word] = audio_url
+                                
+                                audio_url = minio_client.get_public_audio_url(full_object_name)
                                 logger.info(f"✓ Uploaded to MinIO: {full_object_name}")
-
+                                return (word, audio_url)
                             except Exception as e:
                                 logger.error(f"❌ Failed TTS/upload for {word}: {e}")
-
-                    # Clean up temp directory
-                    import shutil
-
-                    shutil.rmtree(temp_audio_dir, ignore_errors=True)
+                                return (word, None)
+                        
+                        # Run all TTS tasks in parallel
+                        tts_tasks = [generate_and_upload(w) for w in words_need_tts]
+                        tts_results = await asyncio.gather(*tts_tasks, return_exceptions=True)
+                        
+                        # Collect results
+                        for tts_item in tts_results:
+                            if isinstance(tts_item, tuple) and tts_item[1] is not None:
+                                word, audio_url = tts_item
+                                audio_urls[word] = audio_url
             else:
                 logger.info("No pronunciation errors, skipping TTS")
 
@@ -260,6 +260,7 @@ class PronunciationMixin:
                 errors={"words": result.get("words", [])},
                 overall_score=result.get("overall_score", 0.0),
                 audio_urls=audio_urls,
+                words=result.get("words", []),
             )
 
         except Exception as e:
@@ -271,4 +272,5 @@ class PronunciationMixin:
                 errors={"system": str(e)},
                 overall_score=0.0,
                 audio_urls={},
+                words=[],
             )
