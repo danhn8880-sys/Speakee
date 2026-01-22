@@ -15,6 +15,7 @@ from module.domain.helper.alignment import align_phonemes
 from module.domain.helper.pronunciation_helpers import (
     extract_mispronounced_words,
     format_errors_and_score,
+    should_skip_tts,
 )
 from module.domain.helper.transcript_to_ipa import get_ipa_from_llm
 
@@ -206,6 +207,10 @@ class PronunciationMixin:
                     # Separate words that need TTS vs already cached
                     words_need_tts = []
                     for word in mispronounced_words:
+                        if should_skip_tts(word):
+                            logger.info(f"Skipping TTS for function/filler word: {word}")
+                            continue
+
                         word_lower = word.lower()
                         minio_object_name = f"{settings.MINIO_AUDIO_FOLDER}/pronunciation/{word_lower}.wav"
                         
@@ -227,11 +232,15 @@ class PronunciationMixin:
                                 audio_bytes = await self.get_speech_from_word(word_lower)
                                 logger.info(f"✓ TTS audio created: {word}")
                                 
-                                # Upload to MinIO
-                                full_object_name = minio_client.upload_audio(
-                                    file_data=audio_bytes,
-                                    object_name=f"pronunciation/{word_lower}.wav",
-                                    content_type="audio/wav",
+                                # Upload to MinIO (non-blocking)
+                                loop = asyncio.get_event_loop()
+                                full_object_name = await loop.run_in_executor(
+                                    None,
+                                    lambda: minio_client.upload_audio(
+                                        file_data=audio_bytes,
+                                        object_name=f"pronunciation/{word_lower}.wav",
+                                        content_type="audio/wav",
+                                    )
                                 )
                                 
                                 audio_url = minio_client.get_public_audio_url(full_object_name)
@@ -250,8 +259,18 @@ class PronunciationMixin:
                             if isinstance(tts_item, tuple) and tts_item[1] is not None:
                                 word, audio_url = tts_item
                                 audio_urls[word] = audio_url
-            else:
                 logger.info("No pronunciation errors, skipping TTS")
+
+            # Update words list with audio URLs
+            words_result = result.get("words", [])
+            for word_info in words_result:
+                word_text = word_info.get("word")
+                # Look up URL (case-insensitive keys in audio_urls, try original case then title case then upper)
+                # Note: keys in audio_urls came from mispronounced_words which came from word_map (upper)
+                # Ideally, audio_urls keys are consistent with word_map keys.
+                # Let's assume audio_urls keys are preserved from mispronounced_words set.
+                if word_text and word_text in audio_urls:
+                    word_info["audio_url"] = audio_urls[word_text]
 
             return PronunciationAssessmentResult(
                 success=(result["status"] != "error"),

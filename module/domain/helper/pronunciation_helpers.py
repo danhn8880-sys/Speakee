@@ -139,3 +139,41 @@ def extract_mispronounced_words(
                 mispronounced_words.add(word)
 
     return list(mispronounced_words)
+
+
+# List of words to skip TTS generation (function words, fillers, etc.)
+SKIP_TTS_WORDS: Set[str] = {
+    # 1. Articles
+    "a", "an", "the",
+    # 2. Prepositions
+    "in", "on", "at", "to", "for", "of", "by", "with", "from", "up",
+    "about", "into", "over", "after", "under", "above", "below", "through",
+    "during", "before", "against", "between", "out", "off", "down",
+    # 3. Function words (Auxiliary verbs, Pronouns, Conjunctions)
+    # Auxiliary verbs
+    "do", "does", "did", "have", "has", "had", "am", "is", "are", "was", "were",
+    "be", "been", "being", "can", "could", "will", "would", "shall", "should",
+    "may", "might", "must",
+    # Pronouns
+    "i", "you", "he", "she", "it", "we", "they",
+    "me", "him", "her", "us", "them",
+    "my", "your", "his", "its", "our", "their",
+    "mine", "yours", "hers", "ours", "theirs",
+    "myself", "yourself", "himself", "herself", "itself", "ourselves", "themselves",
+    "this", "that", "these", "those",
+    # Conjunctions
+    "and", "but", "so", "or", "nor", "yet", "for",
+    "if", "because", "while", "when", "where", "how", "after", "before", "until", "unless",
+    # 4. Fillers
+    "uh", "um", "ah", "er", "like", "okay", "right", "yeah", "yep", "nope",
+}
+
+
+def should_skip_tts(word: str) -> bool:
+    """
+    Check if TTS generation should be skipped for this word.
+    Skips function words, articles, prepositions, fillers, etc.
+    """
+    if not word:
+        return True
+    return word.lower() in SKIP_TTS_WORDS
