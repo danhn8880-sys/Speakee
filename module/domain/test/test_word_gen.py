@@ -1,12 +1,21 @@
 import tritonclient.grpc as grpcclient
 import numpy as np
 import wave
+import sys
 import os
+
+# Add project root to path to allow imports
+sys.path.append(os.getcwd())
+
+from module.domain.helper.pronunciation_helpers import should_skip_tts
 
 def test_tts_word():
     url = "localhost:8004"
     model_name = "tts_chatterbox"
-    words = ["available", "intelligent", "communication", "successfully", "world", "banana"] 
+    words = [
+        "available", "intelligent", "communication", "successfully", "world", "banana",
+        "the", "and", "is", "a", "like", "uh"  # Function words to be skipped
+    ] 
     mode = "word"
     
     # Create output directory
@@ -22,6 +31,10 @@ def test_tts_word():
         return
 
     for text in words:
+        if should_skip_tts(text):
+            print(f"Skipping function/filler word: '{text}'")
+            continue
+            
         print(f"\nProcessing word: '{text}'")
         
         # Prepare inputs
