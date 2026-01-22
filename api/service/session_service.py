@@ -274,7 +274,6 @@ def _calculate_session_score(session_id: int) -> float:
     )
 
 
-
 def get_sessions_by_scenario_id(
     scenario_id: int, auth_id: int, offset: int = 1, limit: int = 10
 ):
@@ -308,7 +307,6 @@ def get_sessions_by_scenario_id(
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
-
 
 def get_sessions_by_scenario_type(type_id: int, auth_id: int, offset: int = 1, limit: int = 10):
     try:
@@ -432,6 +430,7 @@ def get_fluency_comment(score: int) -> str:
     """Return fluency comment based on score (1-10)."""
     score = score // 10
     comments = {
+        0: "Bạn không có câu trả lời.",
         1: "Bạn nói rất ngập ngừng và gần như không giữ được mạch câu. Cần luyện các mẫu câu cơ bản hơn.",
         2: "Bạn nói chậm và dừng nhiều lần để nghĩ từ, khiến ý chưa liền mạch.",
         3: "Bạn diễn đạt được ý nhưng vẫn ngập ngừng khá nhiều, tốc độ còn chậm.",
@@ -443,14 +442,15 @@ def get_fluency_comment(score: int) -> str:
         9: "Bạn nói rất trôi chảy, hầu như không có độ trễ khi diễn đạt.",
         10: "Bạn nói cực kỳ tự nhiên, mượt và liền mạch từ đầu đến cuối.",
     }
-    # Clamp score to 1-10 range
-    clamped_score = max(1, min(10, score))
+    # Clamp score to 0-10 range
+    clamped_score = max(0, min(10, score))
     return comments.get(clamped_score, comments[5])
 
 
 def get_pronunciation_comment(score: int) -> str:
     """Return pronunciation comment based on score (1-10)."""
     comments = {
+        0: "Bạn không có câu trả lời.",
         1: "Bạn phát âm khó nghe và gây gián đoạn giao tiếp.",
         2: "Bạn phát âm nhiều lỗi, người nghe khó hiểu.",
         3: "Bạn phát âm còn yếu, cần rất nhiều nỗ lực để hiểu.",
@@ -462,14 +462,15 @@ def get_pronunciation_comment(score: int) -> str:
         9: "Bạn phát âm rất rõ, ngữ điệu tốt.",
         10: "Bạn phát âm tự nhiên, rõ ràng và truyền đạt ý rất hiệu quả.",
     }
-    # Clamp score to 1-10 range
-    clamped_score = max(1, min(10, score))
+    # Clamp score to 0-10 range
+    clamped_score = max(0, min(10, score))
     return comments.get(clamped_score, comments[5])
 
 
 def get_accuracy_comment(score: int) -> str:
     """Return grammar/accuracy comment based on score (1-10)."""
     comments = {
+        0: "Bạn không có câu trả lời.",
         1: "Bạn chỉ dùng được từ/cụm từ rất ngắn, câu chưa hình thành rõ.",
         2: "Bạn dùng câu rất đơn giản và còn sai nhiều.",
         3: "Bạn dùng được vài cấu trúc đơn nhưng lỗi khá thường xuyên.",
@@ -481,14 +482,15 @@ def get_accuracy_comment(score: int) -> str:
         9: "Bạn dùng tốt cả câu đơn và câu phức, rất ít lỗi.",
         10: "Bạn dùng cấu trúc linh hoạt, chính xác và rất rõ nghĩa.",
     }
-    # Clamp score to 1-10 range
-    clamped_score = max(1, min(10, score))
+    # Clamp score to 0-10 range
+    clamped_score = max(0, min(10, score))
     return comments.get(clamped_score, comments[5])
 
 
 def get_development_comment(score: int) -> str:
     """Return development comment based on score (1-10)."""
     comments = {
+        0: "Bạn không có câu trả lời.",
         1: "Bạn chỉ trả lời rất ngắn gọn, chưa phát triển ý tưởng.",
         2: "Bạn trả lời ngắn và cần rất nhiều gợi ý để duy trì hội thoại.",
         3: "Bạn trả lời đơn giản, thỉnh thoảng phát triển ý nhưng còn hạn chế.",
@@ -500,14 +502,15 @@ def get_development_comment(score: int) -> str:
         9: "Bạn phát triển ý xuất sắc với nhiều chi tiết và ví dụ cụ thể.",
         10: "Bạn phát triển ý rất tự nhiên, sâu sắc và duy trì hội thoại tốt.",
     }
-    # Clamp score to 1-10 range
-    clamped_score = max(1, min(10, score))
+    # Clamp score to 0-10 range
+    clamped_score = max(0, min(10, score))
     return comments.get(clamped_score, comments[5])
 
 
 def get_vocabulary_comment(score: int) -> str:
     """Return vocabulary comment based on score (1-10)."""
     comments = {
+        0: "Bạn không có câu trả lời.",
         1: "Bạn chỉ sử dụng từ vựng rất hạn chế và lặp lại, gặp khó khăn ngay cả với chủ đề cơ bản.",
         2: "Bạn sử dụng từ vựng cực kỳ hạn chế và lặp lại nhiều, chỉ nói được những điều rất đơn giản.",
         3: "Bạn chỉ có thể nói về những sự việc cơ bản với vốn từ hạn chế.",
@@ -519,8 +522,8 @@ def get_vocabulary_comment(score: int) -> str:
         9: "Bạn sử dụng vốn từ rộng và có thể dùng từ với độ chính xác cao trong nhiều chủ đề.",
         10: "Bạn sử dụng vốn từ rất phong phú, đa dạng và có thể diễn đạt tinh tế với độ chính xác cao.",
     }
-    # Clamp score to 1-10 range
-    clamped_score = max(1, min(10, score))
+    # Clamp score to 0-10 range
+    clamped_score = max(0, min(10, score))
     return comments.get(clamped_score, comments[5])
 
 
