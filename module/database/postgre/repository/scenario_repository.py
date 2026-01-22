@@ -108,7 +108,7 @@ def delete_scenario(id: int):
 def get_scenarios_by_type(
     type_id: int, skip: int = 0, limit: int = 10, search: str = None
 ):
-    query = db.session.query(Scenario).filter(Scenario.type_id == type_id)
+    query = db.session.query(Scenario).filter((Scenario.type_id == type_id) & (Scenario.user_id == 1))
 
     if search:
         search_filter = or_(
