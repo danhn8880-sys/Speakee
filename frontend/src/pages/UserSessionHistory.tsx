@@ -97,13 +97,9 @@ export default function HistoryPage() {
     }, []);
 
     const [customOpen, setCustomOpen] = useState(false);
-    const customOptions = ['Tình huống A', 'Tình huống B', 'Tình huống C'];
-    const [checked, setChecked] = useState<string[]>([]);
     const [datePickerOpen, setDatePickerOpen] = useState(false);
-    const [granularity, setGranularity] = useState<'day' | 'month' | 'year'>('day');
-    const [pickerValue, setPickerValue] = useState<string>(''); // yyyy-mm-dd or yyyy-mm or yyyy
-    const [activeFilter, setActiveFilter] = useState<{ type: 'day' | 'month' | 'year', value: string } | null>(null);
-    const [categoryFilter, setCategoryFilter] = useState<string>('All');
+    const [pickerValue, setPickerValue] = useState<string>(''); // yyyy-mm-dd
+    const [activeFilter, setActiveFilter] = useState<{ type: 'day', value: string } | null>(null);
 
     // Fetch sessions from API with infinite query
     const {
@@ -113,8 +109,12 @@ export default function HistoryPage() {
         hasNextPage,
         isFetchingNextPage,
     } = useInfiniteQuery({
-        queryKey: ['sessions'],
-        queryFn: ({ pageParam = 1 }) => sessionApi.getAll({ page: pageParam, limit: 12 }),
+        queryKey: ['sessions', activeFilter?.value],
+        queryFn: ({ pageParam = 1 }) => sessionApi.getAll({
+            page: pageParam,
+            limit: 12,
+            date: activeFilter?.value
+        }),
         getNextPageParam: (lastPage, allPages) => {
             const hasMore = Array.isArray(lastPage.data) && lastPage.data.length === 12;
             return hasMore ? allPages.length + 1 : undefined;
@@ -186,47 +186,8 @@ export default function HistoryPage() {
         });
     }, [sessions]);
 
-    // Apply filters
-    const filteredActivities = useMemo(() => {
-        let filtered = activities;
-
-        // Category filter
-        if (categoryFilter !== 'All') {
-            filtered = filtered.filter(a => a.category === categoryFilter);
-        }
-
-        // Custom scenario filter (tags)
-        if (checked.length > 0) {
-            filtered = filtered.filter(a =>
-                a.tags?.some(tag => checked.includes(tag))
-            );
-        }
-
-        // Date filter
-        if (activeFilter) {
-            filtered = filtered.filter(a => {
-                if (!a.date) return false;
-                if (activeFilter.type === 'day') {
-                    return a.date === activeFilter.value;
-                }
-                if (activeFilter.type === 'month') {
-                    return a.date.startsWith(activeFilter.value);
-                }
-                if (activeFilter.type === 'year') {
-                    return a.date.startsWith(activeFilter.value);
-                }
-                return true;
-            });
-        }
-
-        return filtered;
-    }, [activities, categoryFilter, checked, activeFilter]);
-
-    const toggleChecked = (label: string) => {
-        setChecked((prev) =>
-            prev.includes(label) ? prev.filter((p) => p !== label) : [...prev, label]
-        );
-    };
+    // No client-side filtering needed - backend handles it
+    const filteredActivities = activities;
 
     const applyDateFilter = () => {
         if (!pickerValue) return;
@@ -283,15 +244,8 @@ export default function HistoryPage() {
                             </button>
                             <div className="text-xs text-gray-500 mt-1">{activeFilter ? (() => {
                                 try {
-                                    if (activeFilter.type === 'day') {
-                                        const d = new Date(activeFilter.value);
-                                        return !isNaN(d.getTime()) ? d.toLocaleDateString('vi-VN', { day: 'numeric', month: 'short', year: 'numeric' }) : activeFilter.value;
-                                    } else if (activeFilter.type === 'month') {
-                                        const d = new Date(activeFilter.value + '-01');
-                                        return !isNaN(d.getTime()) ? d.toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' }) : activeFilter.value;
-                                    } else {
-                                        return `${activeFilter.value}`;
-                                    }
+                                    const d = new Date(activeFilter.value);
+                                    return !isNaN(d.getTime()) ? d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : activeFilter.value;
                                 } catch (e) {
                                     return activeFilter.value;
                                 }
