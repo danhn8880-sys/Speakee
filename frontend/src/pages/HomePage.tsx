@@ -3,20 +3,38 @@ import FilterChips from '../components/FilterChips';
 import ScenarioCard from '../components/ScenarioCard';
 import { ArchiveBoxXMarkIcon } from '@heroicons/react/24/outline';
 import ScenarioModal from '@/components/ScenarioModal';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { scenarioApi } from '@/services/scenarioService';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { scenarioApi, ScenarioType } from '@/services/scenarioService';
 import { Scenario } from '@/types/scenario';
 import LoadingScreen from '@/components/LoadingScreen';
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 import { InfiniteScrollSentinel } from '@/components/InfiniteScrollSentinel';
-
-const categories = ['Tất cả', 'Grab Support', 'Interviewer', 'Staff - Boss', 'Colleague', 'Academic']
 
 export default function HomePage() {
   const [activeCategory, setActiveCategory] = useState<string>('Tất cả');
   const [viewingScenario, setViewingScenario] = useState<Scenario | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
+
+  // Fetch scenario types
+  const { data: typesData, isLoading: isLoadingTypes } = useQuery({
+    queryKey: ['scenarioTypes'],
+    queryFn: scenarioApi.getTypes,
+    staleTime: 10 * 60 * 1000, // Cache for 10 minutes
+  });
+
+  // Build categories from API data
+  const categories = useMemo(() => {
+    if (!typesData?.data) return ['Tất cả'];
+    return ['Tất cả', ...typesData.data.map((type: ScenarioType) => type.type_name)];
+  }, [typesData]);
+
+  // Get selected type ID
+  const selectedTypeId = useMemo(() => {
+    if (activeCategory === 'Tất cả' || !typesData?.data) return null;
+    const type = typesData.data.find((t: ScenarioType) => t.type_name === activeCategory);
+    return type?.id || null;
+  }, [activeCategory, typesData]);
 
   // Debounce search query
   useEffect(() => {
@@ -34,18 +52,24 @@ export default function HomePage() {
     hasNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: ['scenarios', 'bySystem', debouncedSearch],
-    queryFn: ({ pageParam = 1 }) => scenarioApi.getBySystem({
-      page: pageParam,
-      limit: 12,
-      search: debouncedSearch || undefined
-    }),
+    queryKey: ['scenarios', selectedTypeId ? 'byType' : 'bySystem', selectedTypeId, debouncedSearch],
+    queryFn: ({ pageParam = 1 }) => {
+      // If a specific type is selected, fetch by type (with search support if API supports it)
+      if (selectedTypeId) {
+        return scenarioApi.getByType(selectedTypeId, {
+          page: pageParam,
+          limit: 12,
+          search: debouncedSearch || undefined
+        });
+      }
+      // Otherwise fetch all system scenarios with search
+      return scenarioApi.getBySystem({
+        page: pageParam,
+        limit: 12,
+        search: debouncedSearch || undefined
+      });
+    },
     getNextPageParam: (lastPage, allPages) => {
-      // Check if there are more items
-      const loadedCount = allPages.reduce(
-        (acc, page) => acc + (Array.isArray(page.data) ? page.data.length : 0),
-        0
-      );
       const hasMore = Array.isArray(lastPage.data) && lastPage.data.length === 12;
       return hasMore ? allPages.length + 1 : undefined;
     },
@@ -76,6 +100,11 @@ export default function HomePage() {
     isLoading: isFetchingNextPage,
     onLoadMore: handleLoadMore,
   });
+
+  // Show loading state for types
+  if (isLoadingTypes) {
+    return <LoadingScreen />;
+  }
 
   return (
     <div className="relative w-full">
