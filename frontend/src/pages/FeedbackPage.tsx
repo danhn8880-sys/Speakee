@@ -62,7 +62,7 @@ interface VocabularyWord {
 interface VocabularyFeedback {
   score: number;
   range_level: string;
-  topic_breadth: string;
+  topic_breadth: string; // <BỎ RỒI Ạ>
   precision_level: string;
   vocabulary_used: VocabularyWord[];
   assessment: string;

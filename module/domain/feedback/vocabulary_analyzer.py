@@ -19,7 +19,7 @@ class VocabularyAnalysisResult(BaseModel):
     """Kết quả phân tích từ vựng mới theo yêu cầu"""
     score: float  # Điểm tổng quát (theo %)
     range_level: str = Field(description="CEFR level: A1, A2, B1, B2, C1, hoặc C2")
-    topic_breadth: str  # "no_response", "basic_facts", "simple_facts", "diverse_facts", "very_diverse"
+    # topic_breadth: str  # "no_response", "basic_facts", "simple_facts", "diverse_facts", "very_diverse"
     precision_level: str = Field(description="Accuracy percentage string, e.g., '85%'")
     vocabulary_list: List[Dict[str, str]]  # [{"word": "...", "level": "...", "context": "..."}]
     assessment: str  # Đánh giá chi tiết bằng tiếng Việt
@@ -29,7 +29,7 @@ class VocabularyAnalyzer:
     """
     Đánh giá Vocabulary theo rubric Cambridge:
     1. Range of vocabulary (extremely limited → very wide)
-    2. Topic breadth (basic facts → diverse ideas with opinions)
+    2. (BỎ) Topic breadth (basic facts → diverse ideas with opinions)
     3. Precision in usage (correct → sophisticated)
     """
     
@@ -75,12 +75,12 @@ class VocabularyAnalyzer:
                 response_schema=VocabularyAnalysisResult
             )
             
-            # VALIDATION: Ensure score is 0-100
-            if result.score < 0 or result.score > 100:
-                logger.warning(f"⚠️  LLM returned invalid score: {result.score}. Clamping to 0-100 range.")
-                result.score = max(0, min(100, result.score))
+            # VALIDATION: Ensure score is 0-10
+            if result.score < 0 or result.score > 10:
+                logger.warning(f"⚠️  LLM returned invalid score: {result.score}. Clamping to 0-10 range.")
+                result.score = max(0.0, min(10.0, result.score))
             
-            score = round(result.score, 2)  # Keep on 0-100 scale
+            score = round(result.score, 2)  # Keep on 0-10 scale
             
             # Convert vocabulary_list to VocabularyDetail objects
             vocabulary_used = [
@@ -92,12 +92,12 @@ class VocabularyAnalyzer:
                 for v in result.vocabulary_list
             ]
             
-            logger.info(f"✅ Vocab Result: Level={result.range_level}, Accuracy={result.score}")
+            logger.info(f"✅ Vocab Result: Level={result.range_level}, Score={result.score}/10")
             
             return VocabularyFeedback(
                 score=score,
                 range_level=result.range_level,
-                topic_breadth=result.topic_breadth,
+                # topic_breadth=result.topic_breadth,
                 precision_level=result.precision_level,
                 vocabulary_used=vocabulary_used,
                 assessment=result.assessment
@@ -113,9 +113,9 @@ class VocabularyAnalyzer:
         """Return empty feedback when no valid text"""
         return VocabularyFeedback(
             score=0.0,
-            range_level="extremely_limited",
-            topic_breadth="no_response",
-            precision_level="very_low",
+            range_level="A1",
+            # topic_breadth="no_response",
+            precision_level="0%",
             vocabulary_used=[],
             assessment="Không có phản hồi hoặc phản hồi quá ngắn để đánh giá."
         )
