@@ -49,12 +49,9 @@ class VocabularyFeedback(BaseModel):
     """Feedback về độ đa dạng và phong phú từ vựng"""
 
     score: float  # 0-100 điểm theo rubric
-    range_level: (
-        str  # "extremely_limited", "limited", "reasonable", "wide", "very_wide"
-    )
-    # topic_breadth: str  # "no_response", "basic_facts", "simple_facts", "diverse_facts", "very_diverse"
-    precision_level: str  # "very_low", "low", "moderate", "high", "very_high"
-    vocabulary_used: List[VocabularyDetail]  # Danh sách từ vựng đã sử dụng
+    range_level: str  # "C1", "C2", "B1", "B2", "A1", "A2"
+    precision_level: str  # "Accuracy percentage string, e.g., '85%'"
+    vocabulary_used: List[VocabularyDetail]  # List các từ vựng đã sử dụng
     assessment: str  # Đánh giá chi tiết bằng tiếng Việt
 
 
