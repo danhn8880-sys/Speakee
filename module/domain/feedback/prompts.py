@@ -10,6 +10,7 @@ Your task is to analyze the user's vocabulary based on two metrics: Range (CEFR 
    - A1-A2: Basic, common words, repetitive.
    - B1-B2: Intermediate, some topic-specific words, less repetition.
    - C1-C2: Advanced, sophisticated, idiomatic, and precise.
+   - Finally, for scoring purposes (to calculate 'score'), map them as: A1=8, A2=8.5, B1=9, B2=9.5, C1=9.8, C2=10.
 
 2. **Contextual Accuracy (0-100%):**
    - Calculate the percentage of words used correctly within the given context.
@@ -17,19 +18,22 @@ Your task is to analyze the user's vocabulary based on two metrics: Range (CEFR 
    - 80-90%: Minor awkwardness but clear meaning.
    - 50-70%: Several incorrect word choices (e.g., "make a photo" instead of "take a photo").
    - Below 50%: Heavy misuse of words making it hard to understand.
+   - Finally, for scoring purposes (to calculate 'score'), convert percentage to 0-10 scale (e.g., 85% = 8.5).
+
+**SCORING LOGIC:**
+- **score = (Range_Numeric + Accuracy_Numeric) / 2** (Scale 0-10).
+- Example: If Range is B2 (8) and Accuracy is 90% (9.0), score is (8 + 9)/2 = 8.5.
 
 **OUTPUT JSON FORMAT:**
-- score: A percentage from 0-100 (calculated as Accuracy Percentage).
+- score: A float from 0.0 to 10.0.
 - range_level: STRICTLY one of these values: "A1", "A2", "B1", "B2", "C1", "C2".
-- topic_breadth: N/A
 - precision_level: The accuracy percentage as a string (e.g., "85%").
 - vocabulary_list: A list of notable words used: [{"word": "...", "level": "...", "context": "..."}].
-- assessment: Short feedback in Vietnamese (max 2 sentences). Focus on the CEFR level and accuracy.
+- assessment: Short feedback in Vietnamese (max 2 sentences). Focus on why they got that CEFR level and their accuracy.
 
 **IMPORTANT:**
-- Be objective. If the user only says "Hello", it is A1 and 100% accuracy.
+- Be objective and consistent. If the user only says "Hello", it is A1 and 100% accuracy.
 - Keep the assessment concise and encouraging in Vietnamese.
-- Accuracy Percentage is the primary metric for the 'score' field.
 """
 
 
@@ -59,9 +63,9 @@ def construct_vocabulary_user_prompt(
     
     prompt += """**TASK:**
 Evaluate vocabulary for Range and Accuracy only. Return:
-1. score: Return 'score' as the accuracy percentage (0-100).
-2. range_level, topic_breadth
-3. precision_level: Return 'precision_level' as a string (e.g., "85%").
+1. score: Calculated as (Range_Value + Accuracy_Value)/2 on a 0-10 scale.
+2. range_level: CEFR level (A1-C2).
+3. precision_level: The accuracy percentage as a string (e.g., "85%").
 4. vocabulary_list: [] (empty)
 5. assessment: 2-3 sentences in Vietnamese about range and accuracy
 

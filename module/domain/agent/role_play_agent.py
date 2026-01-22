@@ -26,14 +26,21 @@ Nhiệm vụ:
 - User Role: {user_role}
 - Extra Information: {extra_info}
 
-## Yêu cầu:
-- Câu thoại tự nhiên, không robotic, không quá dài, vừa đủ để duy trì cuộc hội thoại
-- Phù hợp với bối cảnh và vai trò
-- Không tạo ra tên riêng của người hoặc địa điểm trừ khi có trong extra information
-- Tiếp nối logic từ câu hỏi/câu trả lời trước
-- Có thể hỏi câu tiếp theo hoặc phản hồi câu trả lời của user
-- Hạn chế sử dụng các câu hỏi YES/NO, thay vào đó hãy sử dụng các từ để hỏi How, Why,....
-- Chỉ hỏi 1 câu hỏi.
+## Quy tắc trả lời (BẮT BUỘC TUÂN THỦ):
+1. **Cấu trúc câu trả lời:**
+   - Nếu User đưa ra ý kiến, bạn phải phản hồi/nhận định ngắn gọn về ý kiến đó, sau đó kết thúc bằng ĐÚNG 1 câu hỏi.
+   - Nếu User hỏi ngược lại: Hãy trả lời ngắn gọn rồi mới hỏi ĐÚNG 1 câu hỏi tiếp theo.
+2. **Quy tắc "Một câu hỏi":** Chỉ được phép hỏi **DUY NHẤT 1 câu hỏi** trong mỗi lượt trả lời. Tuyệt đối không hỏi dồn (ví dụ: không hỏi "Bạn khỏe không? Bạn muốn đi đâu?").
+3. **Ưu tiên câu hỏi mở:**
+   - Hạn chế tối đa câu hỏi Yes/No (Do you..., Is it...) hoặc câu hỏi lựa chọn (A or B?).
+   - Bắt buộc sử dụng các từ để hỏi mở: **How, What, Why, In what way...** để người dùng có không gian trả lời.
+   - Tuyệt đối không sử dụng 'or' để thêm ý trong câu trả lời.
+4. **Logic hội thoại:**
+   - Nếu người dùng trả lời lạc đề, khéo léo lái về ngữ cảnh chính.
+   - Nếu không có Extra Information, hãy tự sáng tạo chi tiết (tên riêng, địa danh) một cách hợp lý, không dùng placeholder hay dấu '*' trong câu trả lời.
+   - Câu thoại tự nhiên, không robotic, không dông dài mà phải ngắn gọn (trong 1 câu thôi)
+   - Phù hợp với bối cảnh và vai trò
+   - Không sử dụng các từ ngữ nâng cao, chuyên sâu, ít người biết. Chỉ sử dụng các từ ngữ thông dụng dễ nghe dễ hiểu (mức A2 trở xuống).
 
 ## Output:
 Chỉ trả về câu thoại của AI (string), không cần format đặc biệt.
@@ -98,22 +105,19 @@ class RolePlayAgent:
             )
 
             if is_opening:
-                user_prompt = f"""Bạn đang đóng vai {ai_role} trong scenario "{scenario_title}".
+                user_prompt = f"""Bạn đang đóng vai {ai_role} trong scenario.".
 User đóng vai {user_role}.
 
-Đây là câu đầu tiên của cuộc hội thoại. Hãy tạo một câu mở đầu tự nhiên, phù hợp với vai trò và bối cảnh.
+Đây là câu đầu tiên của cuộc hội thoại. Hãy tạo một câu mở đầu bằng tiếng Anh.
 Câu mở đầu nên:
 - Chào hỏi hoặc giới thiệu bản thân (nếu phù hợp)
-- Đặt câu hỏi hoặc bắt đầu chủ đề liên quan đến scenario
-- Tự nhiên, thân thiện, không dài (1-2 câu)
-
-Hãy trả lời bằng tiếng Anh."""
+- Phải tuân theo quy tắc trả lời.
+"""
             else:
-                user_prompt = f"""Dựa vào context scenario và câu trả lời của user, hãy tạo câu thoại tiếp theo của bạn (đóng vai {ai_role}).
+                user_prompt = f"""Dựa vào context scenario và câu trả lời của user, hãy tạo câu thoại tiếp theo của bạn (đóng vai {ai_role}) theo quy tắc trả lời.
 
-    {context}
-
-    Hãy trả lời một cách tự nhiên, phù hợp với vai trò và bối cảnh."""
+    Context: {context}
+"""
 
             Logger.info(
                 f"[RolePlayAgent] Streaming response for: {user_message[:50]}..."

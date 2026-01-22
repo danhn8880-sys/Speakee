@@ -127,9 +127,9 @@ class Feedback:
                 logger.error(f"Vocabulary analysis failed: {vocabulary_result}")
                 vocabulary_result = {
                     "score": 0.0,
-                    "range_level": "extremely_limited",
-                    "topic_breadth": "no_response",
-                    "precision_level": "very_low",
+                    "range_level": "A1",
+                    # "topic_breadth": "no_response",
+                    "precision_level": "0%",
                     "vocabulary_used": [],
                     "assessment": "Phân tích từ vựng thất bại",
                 }
@@ -190,7 +190,7 @@ class Feedback:
             vocabulary_feedback = VocabularyFeedback(
                 score=vocabulary_result["score"],
                 range_level=vocabulary_result["range_level"],
-                topic_breadth=vocabulary_result["topic_breadth"],
+                # topic_breadth=vocabulary_result["topic_breadth"],
                 precision_level=vocabulary_result["precision_level"],
                 vocabulary_used=[
                     VocabularyDetail(**v) if isinstance(v, dict) else v
@@ -286,9 +286,9 @@ class Feedback:
         if not user_text or not user_text.strip():
             return {
                 "score": 0.0,
-                "range_level": "extremely_limited",
-                "topic_breadth": "no_response",
-                "precision_level": "very_low",
+                "range_level": "A1",
+                # "topic_breadth": "no_response",
+                "precision_level": "0%",
                 "vocabulary_used": [],
                 "assessment": "Không có phản hồi",
             }
@@ -301,7 +301,7 @@ class Feedback:
         return {
             "score": result.score,
             "range_level": result.range_level,
-            "topic_breadth": result.topic_breadth,
+            # "topic_breadth": result.topic_breadth,
             "precision_level": result.precision_level,
             "vocabulary_used": [v.model_dump() for v in result.vocabulary_used],
             "assessment": result.assessment,

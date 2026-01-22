@@ -52,7 +52,7 @@ class VocabularyFeedback(BaseModel):
     range_level: (
         str  # "extremely_limited", "limited", "reasonable", "wide", "very_wide"
     )
-    topic_breadth: str  # "no_response", "basic_facts", "simple_facts", "diverse_facts", "very_diverse"
+    # topic_breadth: str  # "no_response", "basic_facts", "simple_facts", "diverse_facts", "very_diverse"
     precision_level: str  # "very_low", "low", "moderate", "high", "very_high"
     vocabulary_used: List[VocabularyDetail]  # Danh sách từ vựng đã sử dụng
     assessment: str  # Đánh giá chi tiết bằng tiếng Việt
