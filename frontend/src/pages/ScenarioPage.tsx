@@ -320,7 +320,7 @@ export default function ScenarioPage() {
             {connectionState === 'connecting' && (
                 <div className="flex items-center justify-center w-full gap-2 px-4 py-2 border-b border-yellow-200 bg-yellow-50">
                     <div className="w-4 h-4 border-2 border-yellow-600 rounded-full animate-spin border-t-transparent"></div>
-                    <span className="text-sm font-medium text-yellow-800">Đang tại Session...</span>
+                    <span className="text-sm font-medium text-yellow-800">Đang tạo Session...</span>
                 </div>
             )}
             {connectionState === 'failed' && (
