@@ -28,6 +28,7 @@ from module.database.postgre.repository import (
     session_repository,
     user_repository,
 )
+from module.database.redis_client import redis_client
 
 
 def init_session(scenario_id: int, auth_id: int) -> SessionInitResponse:
@@ -177,7 +178,9 @@ def create_session(data: SessionRequest, auth_id: int):
         raise HTTPException(status_code=500, detail="Database error")
 
 
-def get_all_sessions(auth_id: int, offset: int = 1, limit: int = 10, date: Optional[date] = None):
+def get_all_sessions(
+    auth_id: int, offset: int = 1, limit: int = 10, date: Optional[date] = None
+):
     try:
         user_id = user_repository.get_user_id_by_auth_id(auth_id)
         if not user_id:
@@ -222,7 +225,6 @@ def get_all_sessions(auth_id: int, offset: int = 1, limit: int = 10, date: Optio
                     end_time=session.end_time,
                     scenario=scenario_info,
                     overall_score=overall_score,
-                    
                 )
             )
 
@@ -308,7 +310,10 @@ def get_sessions_by_scenario_id(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
-def get_sessions_by_scenario_type(type_id: int, auth_id: int, offset: int = 1, limit: int = 10):
+
+def get_sessions_by_scenario_type(
+    type_id: int, auth_id: int, offset: int = 1, limit: int = 10
+):
     try:
         user_id = user_repository.get_user_id_by_auth_id(auth_id)
         if not user_id:
@@ -317,10 +322,14 @@ def get_sessions_by_scenario_type(type_id: int, auth_id: int, offset: int = 1, l
             )
 
         skip = (offset - 1) * limit
-        data = session_repository.get_sessions_by_scenario_type_id(type_id, user_id, skip, limit)
-        
+        data = session_repository.get_sessions_by_scenario_type_id(
+            type_id, user_id, skip, limit
+        )
+
         if not data:
-            return MessageResponse(status_code=200, is_successful=False, data="Not found any sessions")
+            return MessageResponse(
+                status_code=200, is_successful=False, data="Not found any sessions"
+            )
 
         sessions = [SessionResponse.model_validate(row.__dict__) for row in data]
         has_more = len(sessions) == limit
@@ -545,8 +554,8 @@ async def get_session_feedback(id: int, auth_id: int):
 
         # Quick check for pending feedback tasks in Redis
         # Only wait if there are actual pending tasks
-        from module.database.redis_client import redis_client
 
+        feedback_status = "completed"  # Default to completed
         logger.info(f"Checking for pending feedback tasks for session {id}...")
         try:
             # Quick check first
@@ -561,8 +570,12 @@ async def get_session_feedback(id: int, auth_id: int):
                 if not all_completed:
                     logger.warning(
                         f"Some feedback tasks for session {id} did not complete within timeout. "
-                        "Returning partial feedback."
+                        "Returning partial feedback with pending status."
                     )
+                    feedback_status = "pending"
+                else:
+                    # Reload sentences after tasks completed
+                    sentences = sentence_repository.get_sentences_by_session(id)
             else:
                 logger.info(
                     f"No pending tasks for session {id}, proceeding immediately."
@@ -718,6 +731,7 @@ async def get_session_feedback(id: int, auth_id: int):
             development_score=round(avg_development, 1),
             vocabulary_score=round(avg_vocabulary, 1),
             sentences=sentence_details,
+            feedback_status=feedback_status,
         )
 
         return MessageResponse(

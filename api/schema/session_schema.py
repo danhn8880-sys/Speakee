@@ -1,5 +1,5 @@
 from datetime import datetime, date
-from typing import Optional, List
+from typing import Optional, List, Literal
 
 from pydantic import BaseModel
 
@@ -90,6 +90,9 @@ class SessionFeedbackResponse(BaseModel):
     vocabulary_comment: str
 
     sentences: List[SentenceDetail]
+
+    # Feedback processing status: completed or pending
+    feedback_status: Literal["completed", "pending"] = "completed"
 
 
 class ScenarioInfo(BaseModel):

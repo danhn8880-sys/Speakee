@@ -22,7 +22,8 @@ from .config import ConversationConfig
 class SentenceBuffer:
     """Buffer tokens và yield sentences khi detect punctuation"""
 
-    SENTENCE_ENDINGS = re.compile(r"[.!?]")
+    # Match ellipsis (...) first, then single punctuation marks
+    SENTENCE_ENDINGS = re.compile(r"\.{3}|[.!?]")
 
     def __init__(self):
         self.buffer = ""

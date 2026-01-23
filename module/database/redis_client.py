@@ -68,7 +68,7 @@ class RedisClient:
                     raise
 
         except RedisError as e:
-            logger.warning(
+            raise Exception(
                 f"⚠️ Redis initialization failed: {e}. Continuing without Redis cache."
             )
 
