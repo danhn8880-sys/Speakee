@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useParams, useNavigate } from 'react-router-dom';
 import logoImage from '@/assets/logo.png';
@@ -94,6 +94,7 @@ interface FeedbackData {
   development_comment: string;
   vocabulary_comment: string;
   sentences: Sentence[];
+  feedback_status: 'completed' | 'pending';
 }
 
 // Clickable audio bubble - click to play/stop, with progress bar
@@ -288,6 +289,61 @@ export default function FeedbackPage() {
     vocabulary: 0,
   });
   const [expandedSentences, setExpandedSentences] = useState<Set<number>>(new Set());
+  const [isPending, setIsPending] = useState(false);
+
+  // Polling refs
+  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pollCountRef = useRef(0);
+  const MAX_POLL_ATTEMPTS = 12; // 12 x 5s = 60s max
+
+  // Polling functions
+  const stopPolling = useCallback(() => {
+    if (pollingRef.current) {
+      clearInterval(pollingRef.current);
+      pollingRef.current = null;
+    }
+    pollCountRef.current = 0;
+  }, []);
+
+  const startPolling = useCallback((sessionId: number) => {
+    if (pollingRef.current) return; // Already polling
+
+    pollingRef.current = setInterval(async () => {
+      pollCountRef.current++;
+
+      if (pollCountRef.current >= MAX_POLL_ATTEMPTS) {
+        stopPolling();
+        return;
+      }
+
+      try {
+        const res = await sessionApi.getFeedback(sessionId);
+        if (res.is_successful && res.data?.feedback_status === 'completed') {
+          setData(res.data);
+          setIsPending(false);
+          stopPolling();
+          // Trigger animation
+          setTimeout(() => {
+            setAnimatedScores({
+              overall: res.data.overall_score,
+              fluency: res.data.fluency_score,
+              pronunciation: res.data.pronunciation_score,
+              accuracy: res.data.accuracy_score,
+              development: res.data.development_score,
+              vocabulary: res.data.vocabulary_score,
+            });
+          }, 100);
+        }
+      } catch (err) {
+        console.error('Polling error:', err);
+      }
+    }, 5000); // Poll every 5 seconds
+  }, [stopPolling]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => stopPolling();
+  }, [stopPolling]);
 
   useEffect(() => {
     if (id) {
@@ -301,6 +357,16 @@ export default function FeedbackPage() {
       const response = await sessionApi.getFeedback(sessionId);
       if (response.is_successful && response.data) {
         setData(response.data);
+
+        // Check if feedback is pending
+        if (response.data.feedback_status === 'pending') {
+          setIsPending(true);
+          startPolling(sessionId);
+        } else {
+          setIsPending(false);
+          stopPolling();
+        }
+
         // Trigger animation
         setTimeout(() => {
           setAnimatedScores({
@@ -346,6 +412,7 @@ export default function FeedbackPage() {
 
   const formatLabel = (text: string) => {
     // Convert snake_case to Title Case (e.g., "extremely_limited" -> "Extremely Limited")
+    if (!text) return 'N/A';
     return text
       .split('_')
       .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
@@ -392,6 +459,19 @@ export default function FeedbackPage() {
               <p className="text-gray-500">Session #{data.session_id}</p>
             </div>
           </div>
+
+          {/* Pending Notification */}
+          {isPending && (
+            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl">
+              <div className="flex items-center gap-3">
+                <div className="w-6 h-6 border-2 border-amber-400 rounded-full animate-spin border-t-transparent" />
+                <p className="text-amber-700">
+                  Đang xử lý feedback... Tự động cập nhật khi hoàn thành.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Score Section - 2 Column Layout */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             {/* Left: Overall Score */}
