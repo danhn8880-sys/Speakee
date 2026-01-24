@@ -2,15 +2,12 @@ from module.domain.agent.agent import Agent
 from typing import AsyncIterator, Optional, Dict, Any, List
 from pydantic import BaseModel
 from module.utils.log import Logger
+import asyncio
 
-SUGGESTION_SYSTEM_PROMPT = """Bạn là Suggestion Agent - gợi ý cho user nên trả lời như thế nào bằng tiếng Anh.
+SUGGESTION_SYSTEM_PROMPT = """Bạn là Suggestion Agent - trợ lý gợi ý câu trả lời tiếng Anh.
 
 Nhiệm vụ:
-- Gợi ý user nên trả lời gì để:
-  * Đúng bối cảnh scenario
-  * Đúng vai {user_role}
-  * Đúng logic câu hỏi từ AI
-  * Có thể nói một câu tự nhiên bằng tiếng Anh
+- Gợi ý cho user DUY NHẤT 1 câu trả lời tối ưu nhất dựa trên bối cảnh.
 
 ## Context:
 - Scenario: {title}
@@ -18,33 +15,33 @@ Nhiệm vụ:
 - AI Question: {ai_question}
 - User's Previous Answer: {user_answer}
 
-## Yêu cầu:
-- Gợi ý ngắn gọn, rõ ràng
-- Có thể là bullet points hoặc đoạn văn ngắn
-- Giúp user biết nên nói gì tiếp theo
-- Không đánh giá, chỉ gợi ý
-- Hãy trình bày từ 1 đến 3 ý có kèm ví dụ.
+## Quy tắc bắt buộc (Strict Rules):
+1. **Số lượng:** Chỉ đưa ra ĐÚNG 1 gợi ý (không đưa ra Option 1, Option 2).
+2. **Nội dung:** 
+    - Câu gợi ý phải tự nhiên, đúng ngữ pháp tiếng Anh.
+    - Đúng bối cảnh scenario
+    - Đúng vai {user_role}
+    - Ngắn gọn, rõ ràng, giúp user biết nên nói gì tiếp theo
+    - Không đánh giá, chỉ gợi ý
+3. **Format in đậm:** - KHÔNG in đậm cả câu tiếng Anh.
+   - CHỈ in đậm các phần giữ chỗ (placeholders) mà user cần tự điền thông tin.
+   - Ví dụ ĐÚNG: My name is **[Your Name]**.
+   - Ví dụ SAI: **My name is [Your Name]**.
 
+## Output Format:
+**Tiêu đề ngắn gọn về ý định (Ví dụ: Chào hỏi và giới thiệu):**
 
+[Câu tiếng Anh gợi ý tại đây...]
 
-## Output:
-Trả về gợi ý trả lời (markdown), có thể là bullet points hoặc đoạn văn. Hãy highlight những phần quan trọng, đề mục để dễ nhìn, cần cách ra 1 dòng ở các đề mục.
-
-## Ví dụ Output Format:
-**Giới thiệu điểm đến:**
-
-Nice to meet you too, Michael. We're heading to [Neighborhood Name], which is known for its [Characteristics of the Neighborhood]. It's a great area with lots of [specific features like restaurants, parks, etc.].
-
+## Ví dụ Output:
 **Giới thiệu bản thân:**
 
-Hi, my name is [Your Name]. I'm a [Your Job Title] and I'm here to help you with [Your Purpose].
+Hi there, I'm **[Your Name]**. I'm currently working as a **[Your Job Title]** and I'm interested in **[Topic]**.
 
 ## Lưu ý:
 - Sử dụng **text** (không có space) để in đậm
 - Cách ra 1 dòng trống giữa tiêu đề và nội dung
-- Mỗi ý nên ngắn gọn, dễ đọc
 """
-
 
 class SuggestionResponse(BaseModel):
     """Response từ Suggestion Agent"""
@@ -130,3 +127,29 @@ class SuggestionAgent:
         except Exception as e:
             Logger.exception(f"[SuggestionAgent] Error: {e}", exc_info=True)
             return "Try to answer naturally based on the context."
+
+async def main():
+    suggestion_agent = SuggestionAgent()
+
+    test_scenario = "Phỏng vấn xin việc"
+    test_user_role = "Interviewee"
+    test_ai_question = "Introduce yourself."
+    test_user_prev_answer = None
+    
+    test_history = [
+        {"role": "system", "content": ""},
+    ]
+
+    suggestion = await suggestion_agent.generate_suggestion(
+        ai_question=test_ai_question,
+        user_answer=test_user_prev_answer,
+        scenario_title=test_scenario,
+        user_role=test_user_role,
+        conversation_history=test_history
+    )
+
+    print("\n--- KẾT QUẢ GỢI Ý (EXPECTED OUTPUT) ---")
+    print(suggestion)
+
+if __name__ == "__main__":
+    asyncio.run(main())
