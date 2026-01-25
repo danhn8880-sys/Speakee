@@ -221,7 +221,7 @@ class Feedback:
         result = await triton_client.pronunciation_assessment(audio_bytes, transcript)
 
         return {
-            "score": result.overall_score,
+            "score": result.score,
             "status": result.status,
             "message": result.message,
             "words": result.words,

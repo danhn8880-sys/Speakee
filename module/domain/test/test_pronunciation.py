@@ -32,7 +32,7 @@ async def test_pronunciation_logic():
         # 3. Inspect results
         logger.info("Assessment Result:")
         logger.info(f"Success: {result.success}")
-        logger.info(f"Overall Score: {result.overall_score}")
+        logger.info(f"Overall Score: {result.score}")
         logger.info(f"Errors: {result.errors}")
         logger.info(f"Audio URLs: {result.audio_urls}")
         
