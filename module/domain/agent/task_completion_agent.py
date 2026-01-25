@@ -25,35 +25,50 @@ class TaskCompletionResponse(BaseModel):
 
 TASK_COMPLETION_SYSTEM_PROMPT = """Bạn là Task Completion Agent - chuyên phân tích cuộc hội thoại để xác định người dùng đã hoàn thành nhiệm vụ nào.
 
-Nhiệm vụ:
-- Phân tích conversation history để xác định user đã thực hiện những hành động gì
-- So sánh với danh sách expected tasks của scenario
-- Xác định task nào đã được hoàn thành (chưa có trong completed_tasks)
+## NHIỆM VỤ:
+Phân tích conversation history để:
+1. Xác định hành động/kết quả mà user đã đạt được
+2. So sánh với danh sách expected tasks
+3. Trả về danh sách task MỚI được hoàn thành (chưa có trong completed_tasks)
 
-## Context:
+## CONTEXT:
 - Scenario: {scenario_title}
 - User Role: {user_role}
 - AI Role: {ai_role}
 
-## Danh sách Expected Tasks:
+## DANH SÁCH EXPECTED TASKS:
 {expected_tasks}
 
-## Các Task đã hoàn thành trước đó:
+## DANH SÁCH TASKS ĐÃ HOÀN THÀNH (bỏ qua những task này):
 {completed_tasks}
 
-## Tiêu chí đánh giá hoàn thành task:
-1. User đã thực hiện hành động tương ứng với task
-2. Hành động được AI xác nhận hoặc chấp nhận
-3. Không cần hoàn hảo 100%, chỉ cần đạt được mục tiêu cơ bản của task
+## TIÊU CHÍ ĐÁNH GIÁ HOÀN THÀNH:
+1. User đã thực hiện hành động/nói lời tương ứng với task
+2. AI hoặc context trong conversation confirm/accept hành động đó
+3. Đạt được mục tiêu CƠ BẢN của task (không cần hoàn hảo)
+4. Hành động xảy ra trong conversation (không phải giả định)
 
-## Output:
-- newly_completed_tasks: Danh sách các task mới hoàn thành (phải khớp chính xác với text trong expected tasks)
-- explanation: Giải thích ngắn gọn (1-2 câu)
+## VÍ DỤ:
+Task: "Yêu cầu mở cửa"
+ - Hoàn thành nếu user nói: "Mở cửa giúp tôi", "Bạn có thể mở cửa được không?"
+ - KHÔNG hoàn thành nếu: user chỉ hỏi "Cửa đó là gì?"
 
-## Lưu ý quan trọng:
-- CHỈ trả về những task CHƯA CÓ trong completed_tasks
-- Nếu không có task nào mới hoàn thành, trả về danh sách rỗng []
-- Task phải MATCH CHÍNH XÁC với text trong expected tasks
+Task: "Hoàn thành thanh toán"
+ - Hoàn thành nếu user: "Tôi dùng thẻ tín dụng", AI respond "Thanh toán thành công"
+ - KHÔNG hoàn thành nếu: user chỉ nói "Thanh toán thế nào?"
+
+## OUTPUT FORMAT - JSON:
+{{
+  "newly_completed_tasks": ["Task 1", "Task 2"],
+  "explanation": "Giải thích tại sao (1-2 câu)"
+}}
+
+## LƯU Ý QUAN TRỌNG:
+- Phải MATCH VĀO TEXT của expected tasks (sao chép nguyên đúng từ danh sách)
+- CHỈ trả về task CHƯA CÓ trong completed_tasks
+- Nếu không có task nào mới hoàn thành → trả về empty list: []
+- Hành động phải RÕ RÀNG xảy ra trong conversation, không phải dự đoán
+- Nếu task không rõ ràng hoàn thành → KHÔNG trả về (an toàn hơn false positive)
 """
 
 
@@ -138,7 +153,12 @@ class TaskCompletionAgent:
             user_prompt = f"""Conversation History:
 {history_str}
 
-Hãy phân tích cuộc hội thoại trên và xác định xem user đã hoàn thành task nào CHƯA CÓ trong danh sách completed_tasks."""
+## NHIỆM VỤ:
+Dựa vào cuộc hội thoại ở trên, hãy:
+1. Xác định những task nào được hoàn thành (trong danh sách EXPECTED TASKS)
+2. Chỉ trả về task MỚI hoàn thành (KHÔNG có trong DANH SÁCH TASKS ĐÃ HOÀN THÀNH)
+3. Đảm bảo task hoàn thành RÕ RÀNG từ cuộc hội thoại, không phải đoán
+4. Trả về kết quả theo FORMAT JSON được yêu cầu"""
 
             Logger.info(
                 f"[TaskCompletionAgent] Checking {len(remaining_tasks)} remaining tasks"
