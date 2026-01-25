@@ -17,7 +17,7 @@ from module.domain.feedback.prompts import (
 
 class VocabularyAnalysisResult(BaseModel):
     """Kết quả phân tích từ vựng mới theo yêu cầu"""
-    score: float  # Điểm tổng quát (theo %)
+    score: float  # Điểm tổng quát (thang 0-10)
     range_level: str = Field(description="CEFR level: A1, A2, B1, B2, C1, hoặc C2")
     precision_level: str = Field(description="Accuracy percentage string, e.g., '85%'")
     vocabulary_list: List[Dict[str, str]]  # [{"word": "...", "level": "...", "context": "..."}]
