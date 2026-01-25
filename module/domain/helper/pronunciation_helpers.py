@@ -71,6 +71,11 @@ def format_errors_and_score(
         word_phonemes = w_info["phonemes"]
 
         is_error = len(w_errors) > 0
+        
+        # Check if we should ignore this word (function words, fillers)
+        if is_error and should_skip_tts(word_text):
+            is_error = False
+            
         if is_error:
             error_count += 1
 
@@ -135,7 +140,7 @@ def extract_mispronounced_words(
         # but typically aligned to connection points)
         if ref_idx is not None and ref_idx in index_to_word_map:
             word = index_to_word_map[ref_idx]
-            if word:
+            if word and not should_skip_tts(word):
                 mispronounced_words.add(word)
 
     return list(mispronounced_words)

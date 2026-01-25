@@ -207,10 +207,6 @@ class PronunciationMixin:
                     # Separate words that need TTS vs already cached
                     words_need_tts = []
                     for word in mispronounced_words:
-                        if should_skip_tts(word):
-                            logger.info(f"Skipping TTS for function/filler word: {word}")
-                            continue
-
                         word_lower = word.lower()
                         minio_object_name = f"{settings.MINIO_AUDIO_FOLDER}/pronunciation/{word_lower}.wav"
                         
