@@ -16,8 +16,8 @@ async def test_pronunciation_logic():
     
     # 1. Generate audio for "I like apple" (Intentionally different from text to cause error)
     # We use the client itself to generate the "user speech"
-    spoken_text = "I like apple"
-    target_text = "I like banana" # "banana" should be marked mispronounced
+    spoken_text = "I like an apple"
+    target_text = "I like a banana" # "banana" should be marked mispronounced
     
     logger.info(f"Generating input audio for text: '{spoken_text}'")
     try:
