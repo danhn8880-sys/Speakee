@@ -62,7 +62,6 @@ interface VocabularyWord {
 interface VocabularyFeedback {
   score: number;
   range_level: string;
-  topic_breadth: string; // <BỎ RỒI Ạ>
   precision_level: string;
   vocabulary_used: VocabularyWord[];
   assessment: string;
@@ -739,14 +738,10 @@ export default function FeedbackPage() {
                                 style={{ width: `${sentence.vocabulary_feedback.score * 10}%` }}
                               />
                             </div>
-                            <div className="grid grid-cols-3 gap-2 mb-3 text-xs">
+                            <div className="grid grid-cols-2 gap-2 mb-3 text-xs">
                               <div className="p-2 text-center bg-white rounded-lg">
                                 <div className="font-semibold text-amber-700">{formatLabel(sentence.vocabulary_feedback.range_level)}</div>
                                 <div className="text-gray-600">Phạm vi</div>
-                              </div>
-                              <div className="p-2 text-center bg-white rounded-lg">
-                                <div className="font-semibold text-amber-700">{formatLabel(sentence.vocabulary_feedback.topic_breadth)}</div>
-                                <div className="text-gray-600">Độ rộng</div>
                               </div>
                               <div className="p-2 text-center bg-white rounded-lg">
                                 <div className="font-semibold text-amber-700">{formatLabel(sentence.vocabulary_feedback.precision_level)}</div>
