@@ -12,7 +12,8 @@ from api.schema.scenario_schema import (
     ScenarioTypeResponse,
 )
 from module.database.minio_client import minio_client
-from module.database.postgre import Scenario, scenario_repository, user_repository
+from module.database.postgre import Scenario
+from module.database.postgre.repository import scenario_repository, user_repository
 from module.domain.agent.agent import Agent
 
 

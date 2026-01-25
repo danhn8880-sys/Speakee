@@ -23,6 +23,7 @@ services:
       - REDIS_URL=redis://redis-dev:6379/0
       # Connect to prod MinIO via host port
       - MINIO_ENDPOINT=host.docker.internal:9010
+      - MINIO_SECURE=False
       # Connect to prod Triton via host ports
       - TRITON_SERVER_URL=host.docker.internal:8004
       - TRITON_GRPC_URL=host.docker.internal:8004
@@ -56,6 +57,7 @@ services:
       - REDIS_URL=redis://redis-dev:6379/0
       # Connect to prod MinIO via host port
       - MINIO_ENDPOINT=host.docker.internal:9010
+      - MINIO_SECURE=False
       - NUMBA_CACHE_DIR=/tmp/numba_cache
       - NUMBA_DISABLE_JIT=0
       # Connect to prod Triton via host ports
