@@ -27,7 +27,7 @@ class PronunciationAssessmentResult:
     status: str
     message: str
     errors: dict
-    overall_score: float
+    score: float
     audio_urls: dict
     words: list = None  # List of word-level assessment details
 
@@ -189,7 +189,7 @@ class PronunciationMixin:
             result = format_errors_and_score(errors, word_locations, ref_list_ipa)
 
             logger.info(
-                f"✓ Assessment complete: {result['status']}, score={result['overall_score']}"
+                f"✓ Assessment complete: {result['status']}, score={result['score']}"
             )
 
             # STEP 5: TTS + MinIO Upload for Mispronounced Words (PARALLEL)
@@ -277,7 +277,7 @@ class PronunciationMixin:
                 status=result["status"],
                 message=result["message"],
                 errors={"words": result.get("words", [])},
-                overall_score=result.get("overall_score", 0.0),
+                score=result.get("score", 0.0),
                 audio_urls=audio_urls,
                 words=result.get("words", []),
             )
@@ -289,7 +289,7 @@ class PronunciationMixin:
                 status="error",
                 message=f"Error: {str(e)}",
                 errors={"system": str(e)},
-                overall_score=0.0,
+                score=0.0,
                 audio_urls={},
                 words=[],
             )

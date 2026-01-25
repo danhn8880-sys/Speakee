@@ -98,7 +98,7 @@ def format_errors_and_score(
     return {
         "status": status,
         "message": message,
-        "overall_score": overall_score,
+        "score": overall_score,
         "words": words_feedback,
     }
 
