@@ -2,10 +2,11 @@ import { useState, useEffect, useMemo } from 'react';
 import axiosClient from '@/services/AxiosClient';
 import { CalendarDaysIcon } from '@heroicons/react/24/solid';
 
-import { ApiResponse, DailyData, WeeklyData, StreakResponse } from '@/types/diary';
+import { ApiResponse, DailyData, WeeklyData, MonthlyData, StreakResponse } from '@/types/diary';
 import DragonSidebar from '@/components/diary/DragonSidebar';
 import TodayTab from '@/components/diary/TodayTab';
 import WeeklyTab from '@/components/diary/WeeklyTab';
+import MonthlyTab from '@/components/diary/MonthlyTab';
 
 const getEmptyDailyData = (date: string): DailyData => ({
     date,
@@ -22,13 +23,20 @@ const getEmptyWeeklyData = (start: string, end: string): WeeklyData => ({
     daily_stats: []
 });
 
+const getEmptyMonthlyData = (): MonthlyData => ({
+    daily_stats: [],
+    total_duration_hours: 0,
+    average_monthly_score: 0
+});
+
 export default function DiaryPage() {
     const [activeTab, setActiveTab] = useState<'today' | 'weekly' | 'monthly'>('today');
     const [loading, setLoading] = useState(true);
 
     const [weeklyData, setWeeklyData] = useState<WeeklyData | null>(null);
     const [dailyData, setDailyData] = useState<DailyData | null>(null);
-    
+    const [monthlyData, setMonthlyData] = useState<MonthlyData | null>(null);
+
     // Đổi tên state để phản ánh đúng ý nghĩa: Tổng số ngày tích lũy
     const [totalDays, setTotalDays] = useState<number>(0);
 
@@ -64,14 +72,24 @@ export default function DiaryPage() {
             const pTotalDays = axiosClient.get<StreakResponse>('/tracking/streak', {
                 params: { month: currentMonth, year: currentYear }
             }).then(res => {
-                const val = (res.data as any).streak_count; 
+                const val = (res.data as any).streak_count;
                 if (typeof val === 'number') setTotalDays(val);
                 else if (res.data.streak_count) setTotalDays(res.data.streak_count);
             }).catch(err => {
                 if (err.response?.status === 404) setTotalDays(0);
             });
 
-            await Promise.allSettled([pWeekly, pDaily, pTotalDays]);
+            const pMonthly = axiosClient.get<ApiResponse<MonthlyData>>('/tracking/monthly/summary', {
+                params: { month: currentMonth, year: currentYear }
+            }).then(res => {
+                if (res.data.is_successful) setMonthlyData(res.data.data);
+            }).catch(err => {
+                if (err.response?.status === 404) {
+                    setMonthlyData(getEmptyMonthlyData());
+                }
+            });
+
+            await Promise.allSettled([pWeekly, pDaily, pTotalDays, pMonthly]);
             setLoading(false);
         };
 
@@ -82,7 +100,7 @@ export default function DiaryPage() {
         <div className="w-full h-full bg-transparent flex items-center justify-center p-0 md:p-6">
             <div className="w-full max-w-md bg-white rounded-3xl border border-white/40 flex flex-col max-h-full overflow-hidden 
                           md:w-full md:max-w-none md:h-full md:grid md:grid-cols-[400px_1fr] md:gap-0 md:shadow-2xl md:bg-white md:border-none md:rounded-2xl">
-                
+
                 {/* 1. SIDEBAR: Truyền displayDays vào prop currentDays */}
                 <DragonSidebar currentDays={totalDays} />
 
@@ -123,7 +141,6 @@ export default function DiaryPage() {
                         {!loading && (
                             <>
                                 {activeTab === 'today' && dailyData && (
-                                    // TodayTab chỉ cần data, không cần streak nữa
                                     <TodayTab data={dailyData} />
                                 )}
 
@@ -131,12 +148,8 @@ export default function DiaryPage() {
                                     <WeeklyTab data={weeklyData} />
                                 )}
 
-                                {activeTab === 'monthly' && (
-                                    <div className="flex flex-col items-center justify-center h-full text-gray-400">
-                                        <CalendarDaysIcon className="w-16 h-16 text-gray-200 mb-4" />
-                                        <h3 className="text-lg font-bold text-gray-500">Monthly View</h3>
-                                        <p className="text-sm">Feature under maintenance.</p>
-                                    </div>
+                                {activeTab === 'monthly' && monthlyData && (
+                                    <MonthlyTab data={monthlyData} />
                                 )}
                             </>
                         )}
