@@ -6,7 +6,7 @@ from typing import Dict, List, Optional
 
 from pydantic import BaseModel
 
-from module.domain.agent.agent import Agent
+from module.domain.agent.new_agent import Agent, KeyManager
 from module.utils.log import Logger
 
 # ==================== SCHEMAS ====================
@@ -78,11 +78,11 @@ Task: "Hoàn thành thanh toán"
 class TaskCompletionAgent:
     """Agent xác định người dùng đã hoàn thành task nào trong scenario"""
 
-    def __init__(self):
+    def __init__(self, key_manager: Optional[KeyManager] = None):
         self.agent = Agent(
-            model="Qwen/Qwen2.5-14B-Instruct-GPTQ-Int4",
             temperature=0.1,  # Low temperature for consistency
             max_completion_tokens=500,
+            key_manager=key_manager,
         )
 
     async def check_completion(

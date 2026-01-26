@@ -2,7 +2,7 @@ from typing import AsyncIterator, Optional, Dict, Any, List
 
 from pydantic import BaseModel
 
-from module.domain.agent.agent import Agent
+from module.domain.agent.new_agent import Agent, KeyManager
 from module.utils.log import Logger
 
 
@@ -50,10 +50,10 @@ Chỉ trả về câu thoại của AI (string), không cần format đặc bi�
 class RolePlayAgent:
     """Agent đóng vai theo scenario"""
 
-    def __init__(self):
+    def __init__(self, key_manager: Optional[KeyManager] = None):
         self.agent = Agent(
-            model="Qwen/Qwen2.5-14B-Instruct-GPTQ-Int4",
             temperature=0.7,  # Higher temperature for natural conversation
+            key_manager=key_manager,
         )
 
     async def stream_response(

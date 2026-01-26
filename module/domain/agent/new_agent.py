@@ -1,6 +1,6 @@
 import asyncio
 import datetime
-import json
+import random
 from typing import Any, AsyncIterator, Dict, List, Optional, Union, Type
 
 # LangChain & Google Imports
@@ -10,7 +10,6 @@ from langchain_core.messages import HumanMessage, SystemMessage, AIMessage, Tool
 from langchain_core.tools import tool
 from pydantic import BaseModel
 from google.api_core.exceptions import ResourceExhausted, TooManyRequests
-from langchain_core.output_parsers import JsonOutputParser
 
 from settings import settings
 
@@ -21,12 +20,14 @@ from module.utils.log import Logger
 class KeyManager:
     """Class quản lý việc xoay vòng API Key"""
 
-    def __init__(self, keys: str):
+    def __init__(self, keys):
         if not keys:
             Logger.error("GEMINI_API_KEYS not found in .env")
             raise ValueError("GEMINI_API_KEYS not found in .env")
 
-        self.keys = keys
+        self.keys = list(keys)
+        random.shuffle(self.keys)
+
         self.current_index = 0
         self._lock = asyncio.Lock()
         Logger.info(f"Loaded {len(self.keys)} API keys.")
@@ -43,14 +44,18 @@ class KeyManager:
 class Agent:
     def __init__(
         self,
-        model: str = "models/gemma-3-27b-it",
+        model: str = "gemini-2.5-flash",
         temperature: float = 0,
         max_completion_tokens: int = 7000,
-        timeout: Optional[int] = 30,
+        timeout: Optional[int] = 300,
+        key_manager: Optional["KeyManager"] = None,
     ) -> None:
-        # Lấy keys từ env
-        keys = settings.API_KEYS_LIST
-        self.key_manager = KeyManager(keys)
+        # Sử dụng KeyManager được truyền vào, hoặc tạo mới nếu không có
+        if key_manager:
+            self.key_manager = key_manager
+        else:
+            keys = settings.API_KEYS_LIST
+            self.key_manager = KeyManager(keys)
 
         self.model_name = model
         self.temperature = temperature
@@ -70,20 +75,9 @@ class Agent:
         )
 
     @staticmethod
-    def _build_content(
-        system_prompt: str,
-        user_prompt: Union[str, List[Dict[str, Any]]],
-        response_schema: Optional[Union[Type[BaseModel], Dict[str, Any]]] = None,
-    ) -> List[Dict[str, Any]]:
-        instruction = f"Instruction:\n{system_prompt if system_prompt else 'You are a helpful assistant.'}\n\n"
-
-        # Nếu có schema, thêm hướng dẫn định dạng JSON vào prompt
-        if response_schema:
-            parser = JsonOutputParser(pydantic_object=response_schema)
-            instruction += f"CRITICAL: Output MUST be a valid JSON object only.\n{parser.get_format_instructions()}\n\n"
+    def _build_content(user_prompt):
         if isinstance(user_prompt, str):
-            return [{"type": "text", "text": instruction + user_prompt}]
-        user_prompt[0]["text"] = instruction + user_prompt[0]["text"]
+            return [{"type": "text", "text": user_prompt}]
         return user_prompt
 
     @staticmethod
@@ -120,14 +114,14 @@ class Agent:
             if tools:
                 llm = llm.bind_tools(tools)
 
-            # if response_schema:
-            #     final_llm = self._bind_response_schema(llm, response_schema)
-            # else:
-            #     final_llm = llm
+            if response_schema:
+                final_llm = self._bind_response_schema(llm, response_schema)
+            else:
+                final_llm = llm
 
             try:
                 # Thực thi
-                return await llm.ainvoke(messages)
+                return await final_llm.ainvoke(messages)
 
             except (ResourceExhausted, TooManyRequests, GoogleGenerativeAIError) as e:
                 # LangChain thường bọc lỗi gốc vào message của nó
@@ -158,11 +152,11 @@ class Agent:
     ) -> Any:
         messages: List[Any] = []
 
-        messages.append(
-            HumanMessage(
-                content=self._build_content(system_prompt, user_prompt, response_schema)
-            )
-        )
+        if system_prompt:
+            messages.append(SystemMessage(content=system_prompt))
+        messages.append(HumanMessage(content=self._build_content(user_prompt)))
+
+
 
         # --- Pha 1: Tool Execution Loop ---
         # Nếu có tools, chạy loop gọi tool trước
@@ -256,15 +250,15 @@ class Agent:
             Tokens as strings
         """
         messages: List[Any] = []
-
-        messages.append(
-            HumanMessage(content=self._build_content(system_prompt, user_prompt))
-        )
+        if system_prompt:
+            messages.append(SystemMessage(content=system_prompt))
+        messages.append(HumanMessage(content=self._build_content(user_prompt)))
 
         # Logic retry cho stream hơi khác: nếu fail giữa chừng thì khó resume.
         # Ở đây ta retry khi bắt đầu stream (kết nối).
         while True:
             current_key = await self.key_manager.rotate()
+            Logger.info("Current key: ..." + current_key[-6:])
             llm = self._get_llm_instance(current_key)
             current_attempt_content = ""
             try:
@@ -316,8 +310,8 @@ async def run_multiple_tasks(num_users: int):
     # Danh sách các câu hỏi giả lập từ 60 người dùng
     prompts = [
         f"Người dùng 1: Hãy viết một slogan ngắn gọn, chỉ trả về câu slogan thôi.",
-        # f"Người dùng 2: Hãy cho biết hôm nay là ngày mấy.",
-        # f"Người dùng 3: Hãy viết giúp tôi một câu cảm thán.",
+        f"Người dùng 2: Hãy cho biết hôm nay là ngày mấy.",
+        f"Người dùng 3: Hãy viết giúp tôi một câu cảm thán.",
         # f"Người dùng 3: Hãy cho biết một năm có mấy tháng.",
     ]
 
@@ -357,7 +351,7 @@ async def run_multiple_tasks(num_users: int):
 
 
 if __name__ == "__main__":
-    asyncio.run(run_multiple_tasks(1))
+    asyncio.run(run_multiple_tasks(3))
 
 # async def main():
 #     client = Agent()
