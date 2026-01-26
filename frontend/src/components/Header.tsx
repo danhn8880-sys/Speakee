@@ -48,10 +48,10 @@ export default function Header({ toggleSidebar, toggleMobileMenu }: HeaderProps)
   };
 
   return (
-    <header className="flex justify-between md:grid md:grid-cols-3 h-16 flex-shrink-0 items-center
-                     z-50 sticky top-0 overflow-visible
-                     bg-white/30 backdrop-blur-md shadow-sm
-                     border-b border-white/20 px-4 sm:px-6">
+    <header className="flex justify-between h-16 flex-shrink-0 items-center
+                   z-50 sticky top-0 overflow-visible
+                   bg-white/30 backdrop-blur-md shadow-sm
+                   border-b border-white/20 px-4 sm:px-6">
 
       {/* CỤM 1: BÊN TRÁI (Nút 3 gạch và Logo) - Giữ nguyên */}
       <div className="flex items-center space-x-2 flex-shrink-0">
@@ -74,25 +74,6 @@ export default function Header({ toggleSidebar, toggleMobileMenu }: HeaderProps)
         <Link to="/" className="text-2xl font-bold text-gray-900 hover:text-primary-600 transition-colors">
           Speakee
         </Link>
-      </div>
-
-      {/* CỤM 2: THANH TÌM KIẾM (Desktop) */}
-      <div className="hidden md:flex justify-self-center w-full max-w-2xl">
-        <div className="relative w-full">
-          <span className="absolute inset-y-0 left-0 flex items-center pl-3">
-            <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
-          </span>
-          <input
-            type="search"
-            placeholder="Tìm kiếm tình huống..."
-            className="block w-full rounded-full py-2 pl-10 pr-4
-                       border border-gray-300
-                       bg-white/90
-                       text-gray-900
-                       placeholder-gray-500
-                       focus:ring-2 focus:ring-primary-500 focus:outline-none"
-          />
-        </div>
       </div>
 
       {/* CỤM 3: ICONS (Desktop) */}
