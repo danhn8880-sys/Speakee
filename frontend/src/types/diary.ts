@@ -48,7 +48,19 @@ export interface WeeklyData {
   average_overall_week: number;
 }
 
-// 4. STREAK TYPES
+// 4. MONTHLY DATA TYPES
+export interface DailyTaskStat {
+  date: string;
+  completed_tasks_count: number;
+}
+
+export interface MonthlyData {
+  daily_stats: DailyTaskStat[];
+  total_duration_hours: number;
+  average_monthly_score: number;
+}
+
+// 5. STREAK TYPES
 export interface StreakResponse {
   month: number;
   year: number;
