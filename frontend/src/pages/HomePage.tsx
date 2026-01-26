@@ -108,17 +108,6 @@ export default function HomePage() {
 
   return (
     <div className="relative w-full">
-      {/* Search Bar */}
-      <div className="mb-4 -mt-2">
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Tìm kiếm kịch bản..."
-          className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent transition-all"
-        />
-      </div>
-
       <div className="-mt-2">
         <FilterChips
           categories={categories}
