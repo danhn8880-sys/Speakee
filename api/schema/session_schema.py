@@ -213,12 +213,12 @@ class DailyWeeklyStats(BaseModel):
     date: date
     day_name: str
     task_count: int
-    fluency: float = 0.0
-    vocabulary: float = 0.0
-    pronunciation: float = 0.0
-    accuracy: float = 0.0
-    development: float = 0.0
-    overall: float = 0.0
+    fluency: Optional[float] = None
+    vocabulary: Optional[float] = None
+    pronunciation: Optional[float] = None
+    accuracy: Optional[float] = None
+    development: Optional[float] = None
+    overall: Optional[float] = None
     session_count: int = 0
 
 
@@ -227,4 +227,4 @@ class WeeklySummaryResponse(BaseModel):
     week_end: date
     daily_stats: List[DailyWeeklyStats]
     total_tasks_week: int
-    average_overall_week: float
+    average_overall_week: Optional[float] = None
