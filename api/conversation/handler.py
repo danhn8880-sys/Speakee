@@ -81,7 +81,7 @@ class ConversationHandler:
 
         # Multi-Agent Orchestrator
         self.multi_agent = MultiAgentOrchestrator()
-        self.task_completion_agent = TaskCompletionAgent()
+        #self.task_completion_agent = TaskCompletionAgent()
         Logger.info("Multi-Agent Orchestrator and TaskCompletionAgent initialized")
 
         # Conversation history (simple list format)
@@ -512,7 +512,7 @@ class ConversationHandler:
             self._completed_tasks = current_completed
 
             # Call TaskCompletionAgent to check for newly completed tasks
-            result = await self.task_completion_agent.check_completion(
+            result = await self.multi_agent.task_completion_agent.check_completion(
                 conversation_history=self.conversation_history,
                 expected_result=self.expected_result,
                 completed_tasks=self._completed_tasks,

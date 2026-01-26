@@ -1,4 +1,4 @@
-from module.domain.agent.agent import Agent
+from module.domain.agent.new_agent import Agent, KeyManager
 from typing import AsyncIterator, Optional, Dict, Any, List
 from pydantic import BaseModel
 from module.utils.log import Logger
@@ -52,11 +52,11 @@ class SuggestionResponse(BaseModel):
 class SuggestionAgent:
     """Agent gợi ý user nên trả lời như thế nào"""
 
-    def __init__(self):
+    def __init__(self, key_manager: Optional[KeyManager] = None):
         self.agent = Agent(
-            model="Qwen/Qwen2.5-14B-Instruct-GPTQ-Int4",
             temperature=0.5,
             max_completion_tokens=300,
+            key_manager=key_manager,
         )
 
     async def generate_suggestion(

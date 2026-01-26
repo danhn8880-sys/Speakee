@@ -6,6 +6,8 @@ Không có đánh giá năng lực, chỉ có role-play và gợi ý
 from typing import AsyncIterator, Optional, Dict, Any, List
 from pydantic import BaseModel
 from module.utils.log import Logger
+from module.domain.agent.new_agent import KeyManager
+from settings import settings
 from .role_play_agent import RolePlayAgent
 from .suggestion_agent import SuggestionAgent
 from .relevance_agent import RelevanceAgent
@@ -31,11 +33,17 @@ class MultiAgentOrchestrator:
     """Orchestrator điều phối các agent"""
 
     def __init__(self):
-        self.relevance_agent = RelevanceAgent()
-        self.roleplay_agent = RolePlayAgent()
-        self.suggestion_agent = SuggestionAgent()
-        self.task_completion_agent = TaskCompletionAgent()
-        Logger.info("[Orchestrator] Initialized all agents")
+        # Tạo shared KeyManager duy nhất
+        keys = settings.API_KEYS_LIST
+        self.key_manager = KeyManager(keys)
+        Logger.info(f"[Orchestrator] Initialized shared KeyManager with {len(keys)} keys")
+        
+        # Truyền KeyManager vào tất cả agents
+        self.roleplay_agent = RolePlayAgent(key_manager=self.key_manager)
+        self.suggestion_agent = SuggestionAgent(key_manager=self.key_manager)
+        #self.relevance_agent = RelevanceAgent(key_manager=self.key_manager)
+        self.task_completion_agent = TaskCompletionAgent(key_manager=self.key_manager)
+        Logger.info("[Orchestrator] Initialized all agents with shared KeyManager")
 
     async def process_streaming(
         self,
