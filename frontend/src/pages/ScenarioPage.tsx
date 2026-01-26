@@ -9,6 +9,7 @@ import MessageList from "@/components/chat/MessageList";
 import ChatFooter from "@/components/chat/ChatFooter";
 import RecordingSheet from "@/components/chat/RecordingSheet";
 import HintSheet from "@/components/chat/HintSheet";
+import TaskSheet from "@/components/chat/TaskSheet";
 import SessionResumeModal from "@/components/SessionResumeModal";
 import {
     LightBulbIcon,
@@ -47,6 +48,7 @@ export default function ScenarioPage() {
 
     const [sessionId, setSessionId] = useState<number | null>(null);
     const [isHintOpen, setIsHintOpen] = useState(false);
+    const [isTaskOpen, setIsTaskOpen] = useState(false);
     const [isSidebarHintExpanded, setIsSidebarHintExpanded] = useState(false);
     const [sessionError, setSessionError] = useState<string | null>(null);
     const [isReadyToStart, setIsReadyToStart] = useState(false);
@@ -109,13 +111,13 @@ export default function ScenarioPage() {
     // Handle resume session
     const handleResumeSession = async () => {
         if (!resumeInfo) return;
+        console.log("[ScenarioPage] User chose to RESUME session:", resumeInfo.session_id);
         try {
             const response = await resumeSession(resumeInfo.session_id);
             if (response.session_id) {
                 setSessionId(response.session_id);
-                if (response.history) {
-                    setMessages(convertHistoryToMessages(response.history));
-                }
+                // Set history (even if empty, to clear state)
+                setMessages(convertHistoryToMessages(response.history || []));
                 setShowResumeModal(false);
                 setSessionError(null);
             }
@@ -128,9 +130,12 @@ export default function ScenarioPage() {
     // Handle create new session (when user declines resume)
     const handleNewSession = async () => {
         if (!scenarioId) return;
+        console.log("[ScenarioPage] User chose to started NEW session for scenario:", scenarioId);
         try {
             const response = await createSession(Number(scenarioId));
             if (response?.is_successful && response.data) {
+                // Clear messages first to ensure fresh start
+                setMessages([]);
                 setSessionId(response.data.id);
                 setShowResumeModal(false);
                 setSessionError(null);
@@ -339,7 +344,7 @@ export default function ScenarioPage() {
             )}
 
             {/* BODY - Thêm pb để tạo không gian cho nút micro */}
-            <div className="flex flex-1 overflow-hidden md:p-2 md:gap-2 md:pb-14">
+            <div className="flex flex-1  md:p-2 md:gap-2 md:pb-14">
                 {/* KHUNG TRÁI - CHAT */}
                 <div className="flex flex-col flex-1 bg-white md:rounded-2xl md:shadow-lg md:overflow-hidden md:relative">
                     {/* Overlay "Bắt đầu" khi WebSocket connected và chưa bấm "Bắt đầu" */}
@@ -424,6 +429,7 @@ export default function ScenarioPage() {
                             <ChatFooter
                                 onStartRecording={startRecording}
                                 onToggleHint={() => setIsHintOpen(!isHintOpen)}
+                                onToggleTask={() => setIsTaskOpen(!isTaskOpen)}
                             />
                         </div>
                     </Transition>
@@ -472,7 +478,7 @@ export default function ScenarioPage() {
                 </div>
 
                 {/* KHUNG PHẢI - SIDEBAR */}
-                <aside className="hidden md:flex md:flex-col md:w-96 lg:w-[28rem] md:bg-white md:rounded-2xl md:shadow-lg md:p-4 md:overflow-hidden">
+                <aside className="hidden relative md:flex md:flex-col md:w-96 lg:w-[28rem] md:bg-white md:rounded-2xl md:shadow-lg md:p-4 md:overflow-visible">
                     {/* Container cho cả 2 panel */}
                     <div className="flex flex-col h-full gap-4">
                         {/* Task Status Panel - 40% */}
@@ -543,7 +549,7 @@ export default function ScenarioPage() {
                                 leaveTo="opacity-0 max-h-0"
                             >
                                 <div className="overflow-hidden">
-                                    <div className="p-4 border border-gray-100 bg-gray-50 rounded-xl max-h-[45vh] overflow-y-auto">
+                                    <div className="p-4 border border-gray-100 bg-gray-50 rounded-xl max-h-[30vh] overflow-y-auto">
                                         <h4 className="mb-3 font-bold text-gray-900">
                                             Gợi ý trả lời
                                         </h4>
@@ -571,42 +577,36 @@ export default function ScenarioPage() {
                             </Transition>
                         </div>
                     </div>
-                </aside>
 
-                {/* PLACEHOLDER + NÚT MICRO - Giữ layout ổn định */}
-                <div
-                    className="hidden md:block fixed z-30
-                      md:right-[7.75rem] lg:right-[9.75rem]"
-                    style={{
-                        bottom: "calc(0.5rem + 1rem)",
-                        width: "88px",
-                        height: "88px",
-                    }}
-                >
-                    {/* Nút ghi âm Desktop - Hiển thị sau khi conversation đã bắt đầu */}
-                    <Transition
-                        show={conversationStarted && !isRecording && !isAiTyping}
-                        as={Fragment}
-                        enter="transition-opacity duration-200"
-                        enterFrom="opacity-0"
-                        enterTo="opacity-100"
-                        leave="transition-opacity duration-100"
-                        leaveFrom="opacity-100"
-                        leaveTo="opacity-0"
+                    {/* NÚT MICRO - Căn giữa sidebar */}
+                    <div
+                        className="absolute z-30 left-1/2 -translate-x-1/2 bottom-[-40px] w-[88px] h-[88px]"
                     >
-                        <button
-                            onClick={startRecording}
-                            disabled={connectionState !== 'connected'}
-                            className={`flex items-center justify-center w-full h-full text-white transition-transform rounded-full shadow-xl 
-                                ${connectionState === 'connected'
-                                    ? 'bg-gradient-to-r from-pink-400 via-orange-400 to-yellow-400 hover:scale-105 cursor-pointer'
-                                    : 'bg-gray-400 cursor-not-allowed'
-                                }`}
+                        {/* Nút ghi âm Desktop - Hiển thị sau khi conversation đã bắt đầu */}
+                        <Transition
+                            show={conversationStarted && !isRecording && !isAiTyping}
+                            as={Fragment}
+                            enter="transition-opacity duration-200"
+                            enterFrom="opacity-0"
+                            enterTo="opacity-100"
+                            leave="transition-opacity duration-100"
+                            leaveFrom="opacity-100"
+                            leaveTo="opacity-0"
                         >
-                            <MicrophoneIcon className="w-8 h-8" />
-                        </button>
-                    </Transition>
-                </div>
+                            <button
+                                onClick={startRecording}
+                                disabled={connectionState !== 'connected'}
+                                className={`flex items-center justify-center w-full h-full text-white transition-transform rounded-full shadow-xl 
+                                    ${connectionState === 'connected'
+                                        ? 'bg-gradient-to-r from-pink-400 via-orange-400 to-yellow-400 hover:scale-105 cursor-pointer'
+                                        : 'bg-gray-400 cursor-not-allowed'
+                                    }`}
+                            >
+                                <MicrophoneIcon className="w-8 h-8" />
+                            </button>
+                        </Transition>
+                    </div>
+                </aside>
 
                 {/* Recording UI Desktop - FIXED POSITION không gây layout shift */}
                 <Transition
@@ -641,6 +641,13 @@ export default function ScenarioPage() {
                     isOpen={isHintOpen}
                     onClose={() => setIsHintOpen(false)}
                     suggestion={latestSuggestion}
+                />
+
+                <TaskSheet
+                    isOpen={isTaskOpen}
+                    onClose={() => setIsTaskOpen(false)}
+                    completedTasks={completedTasks}
+                    expectedTasks={expectedTasks}
                 />
             </div>
 

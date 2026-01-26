@@ -520,8 +520,12 @@ export function useWebSocket({
 
     // Auto-connect
     useEffect(() => {
+        // Clear state on sessionId change to prevent stale data
+        setMessages([]);
+        setCompletedTasks([]);
+        setError(null);
+
         if (!sessionId) {
-            setMessages([]);
             return;
         }
 

@@ -455,7 +455,6 @@ export default function FeedbackPage() {
             <img src={logoImage} alt="Logo" className="w-12 h-12 rounded-xl shadow-lg" />
             <div>
               <h1 className="text-2xl font-bold text-gray-800">Feedback Summary</h1>
-              <p className="text-gray-500">Session #{data.session_id}</p>
             </div>
           </div>
 
