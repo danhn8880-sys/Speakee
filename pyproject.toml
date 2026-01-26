@@ -50,5 +50,7 @@ build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
+    "mypy>=1.19.1",
     "pylint>=4.0.4",
+    "ruff>=0.14.14",
 ]

@@ -1,4 +1,9 @@
-# Stage 1: Build Vite app for DEV environment
+# ============================================
+# Speakee Frontend - Multi-stage Build
+# Unified Dockerfile for dev and prod
+# ============================================
+
+# Stage 1: Build Vite app
 FROM node:20-alpine AS build
 WORKDIR /app
 
@@ -21,23 +26,25 @@ ENV VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID}
 COPY package*.json ./
 RUN npm ci --no-audit --no-fund --include=optional
 COPY . .
-# Cài đặt trực tiếp package thiếu cho Alpine Linux (musl)
+
+# Install platform-specific rollup package for Alpine Linux (musl)
 RUN npm install @rollup/rollup-linux-x64-musl --save-optional || true
 RUN npm run build
 
 # Stage 2: Serve static files via Nginx
 FROM nginx:alpine
 COPY --from=build /app/dist /usr/share/nginx/html
+
 # Copy template for envsubst
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 
-# Default backend for DEV
-ENV API_BACKEND=api-dev:8000
+# Default backend - overridden by environment
+ARG API_BACKEND=api:8000
+ENV API_BACKEND=${API_BACKEND}
 
-# Use nginx's built-in envsubst support
+# Use nginx's built-in envsubst support via docker-entrypoint.d
 ENV NGINX_ENVSUBST_TEMPLATE_SUFFIX=.template
 ENV NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx/conf.d
 
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
-

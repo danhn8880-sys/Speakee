@@ -1,15 +1,29 @@
+# ============================================
+# Speakee - Unified Docker Compose
+# Use profiles to select environment
+# ============================================
+# Usage:
+#   docker compose --profile dev up -d      # Development environment
+#   docker compose --profile prod up -d     # Production environment
+#   docker compose --profile infra up -d    # Infrastructure only (db, redis, minio)
+#   docker compose --profile all up -d      # All services
+# ============================================
+
 name: speakee
 
 services:
+  # =============================================
+  # API Services
+  # =============================================
   api:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: docker/api/Dockerfile
     image: speakee-api:latest
-    pull_policy: build
     container_name: speakee-api
+    profiles: ["prod", "all"]
     ports:
-      - "5055:8000"
+      - "${API_PORT:-5055}:8000"
     env_file:
       - .env
     environment:
@@ -28,17 +42,56 @@ services:
     networks:
       - speakee-network
     depends_on:
-      - redis
-      - postgres
-      - minio
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      minio:
+        condition: service_started
     restart: unless-stopped
 
+  api-dev:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    image: speakee-api:dev
+    container_name: speakee-api-dev
+    profiles: ["dev"]
+    ports:
+      - "${API_DEV_PORT:-5056}:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - .env
+    environment:
+      - ENVIRONMENT=development
+      # Connect to prod services via host ports (SSH forwarded)
+      - POSTGRES_SERVER=host.docker.internal
+      - POSTGRES_PORT=${POSTGRES_PORT:-6010}
+      - REDIS_URL=redis://redis-dev:6379/0
+      - MINIO_ENDPOINT=host.docker.internal:9010
+      - TRITON_SERVER_URL=host.docker.internal:8004
+      - TRITON_GRPC_URL=host.docker.internal:8004
+      - TRITON_HTTP_URL=host.docker.internal:8003
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - speakee-dev-network
+    depends_on:
+      redis-dev:
+        condition: service_started
+    restart: unless-stopped
+
+  # =============================================
+  # Worker Services (Celery)
+  # =============================================
   worker:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: docker/api/Dockerfile
     image: speakee-worker:latest
-    pull_policy: build
+    container_name: speakee-worker
+    profiles: ["prod", "all"]
     command: /app/.venv/bin/celery -A module.worker.tasks worker --loglevel=info --concurrency=4
     env_file:
       - .env
@@ -51,7 +104,6 @@ services:
       - MINIO_SECURE=False
       - NUMBA_CACHE_DIR=/tmp/numba_cache
       - NUMBA_DISABLE_JIT=0
-      # Direct Triton access
       - TRITON_SERVER_URL=triton-server:8001
       - TRITON_GRPC_URL=triton-server:8001
       - TRITON_HTTP_URL=triton-server:8000
@@ -64,29 +116,94 @@ services:
       - postgres
       - minio
     restart: unless-stopped
-      
+
+  worker-dev:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    image: speakee-worker:dev
+    container_name: speakee-worker-dev
+    profiles: ["dev"]
+    command: /app/.venv/bin/celery -A module.worker.tasks worker --loglevel=info --concurrency=2
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - .env
+    environment:
+      - ENVIRONMENT=development
+      - POSTGRES_SERVER=host.docker.internal
+      - POSTGRES_PORT=${POSTGRES_PORT:-6010}
+      - REDIS_URL=redis://redis-dev:6379/0
+      - MINIO_ENDPOINT=host.docker.internal:9010
+      - NUMBA_CACHE_DIR=/tmp/numba_cache
+      - NUMBA_DISABLE_JIT=0
+      - TRITON_SERVER_URL=host.docker.internal:8004
+      - TRITON_GRPC_URL=host.docker.internal:8004
+      - TRITON_HTTP_URL=host.docker.internal:8003
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - speakee-dev-network
+    depends_on:
+      - redis-dev
+    restart: unless-stopped
+
+  # =============================================
+  # Frontend Services
+  # =============================================
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
+      dockerfile: ../docker/frontend/Dockerfile
       args:
         - VITE_PRODUCTION=true
+        - VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID:-}
+        - API_BACKEND=api:8000
     image: speakee-web:latest
-    pull_policy: build
     container_name: speakee-web
+    profiles: ["prod", "all"]
     ports:
-      - "3030:80"
-    env_file:
-      - frontend/.env
+      - "${WEB_PORT:-3030}:80"
+    environment:
+      - API_BACKEND=api:8000
     networks:
       - speakee-network
     depends_on:
       - api
     restart: unless-stopped
-    
+
+  frontend-dev:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/frontend/Dockerfile
+      args:
+        - VITE_PRODUCTION=true
+        - VITE_BASE_URL_PRODUCTION=/api/v1
+        - VITE_BASE_URL_DEV=/api/v1
+        - VITE_WEBSOCKET_URL_PRODUCTION=/api/v1
+        - VITE_WEBSOCKET_URL_DEV=/api/v1
+        - VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID:-}
+        - API_BACKEND=api-dev:8000
+    image: speakee-web:dev
+    container_name: speakee-web-dev
+    profiles: ["dev"]
+    ports:
+      - "${WEB_DEV_PORT:-3031}:80"
+    environment:
+      - API_BACKEND=api-dev:8000
+    networks:
+      - speakee-dev-network
+    depends_on:
+      - api-dev
+    restart: unless-stopped
+
+  # =============================================
+  # Infrastructure Services
+  # =============================================
   postgres:
     image: postgres:16-alpine
     container_name: speakee-db
+    profiles: ["infra", "all"]
     restart: unless-stopped
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
@@ -104,49 +221,11 @@ services:
       timeout: 5s
       retries: 10
       start_period: 5s
-  
-  # ai-service REMOVED - using pure Triton architecture
-
-  triton-server:
-    build:
-      context: ./ai
-      dockerfile: Dockerfile
-    image: speakee-triton:latest
-    container_name: triton-server
-    ports:
-      - "8003:8000"  # HTTP API (mapped to 8003 to avoid conflict)
-      - "8004:8001"  # gRPC (mapped to 8004)
-      - "8005:8002"  # Metrics (mapped to 8005)
-    env_file:
-      - ./ai/.env
-    volumes:
-      - ./ai/model_repository:/models
-      - ~/.cache/huggingface:/app/.cache/huggingface
-    restart: unless-stopped
-    runtime: nvidia
-    deploy:
-      resources:
-        limits:
-          memory: 16G
-        reservations:
-          memory: 8G
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-    shm_size: '512mb'  # Shared memory for Python backend models
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8002/v2/health/ready"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 120s
-    networks:
-      - speakee-network
 
   redis:
     image: redis:7-alpine
     container_name: speakee-redis
+    profiles: ["infra", "all"]
     ports:
       - "6379:6379"
     volumes:
@@ -156,12 +235,26 @@ services:
       - speakee-network
     restart: unless-stopped
 
+  redis-dev:
+    image: redis:7-alpine
+    container_name: speakee-redis-dev
+    profiles: ["dev"]
+    ports:
+      - "${REDIS_DEV_PORT:-6380}:6379"
+    volumes:
+      - ./data/redis-dev:/data
+    command: redis-server --appendonly yes
+    networks:
+      - speakee-dev-network
+    restart: unless-stopped
+
   minio:
     image: minio/minio:latest
     container_name: speakee-minio
+    profiles: ["infra", "all"]
     ports:
-      - "9010:9000"
-      - "9011:9001"
+      - "${MINIO_PORT:-9010}:9000"
+      - "${MINIO_CONSOLE_PORT:-9011}:9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
@@ -178,9 +271,53 @@ services:
       timeout: 10s
       retries: 3
 
+  # =============================================
+  # AI Services
+  # =============================================
+  triton-server:
+    build:
+      context: ./ai
+      dockerfile: ../docker/ai/Dockerfile
+    image: speakee-triton:latest
+    container_name: speakee-triton
+    profiles: ["ai", "all"]
+    ports:
+      - "${TRITON_HTTP_PORT:-8003}:8000"
+      - "${TRITON_GRPC_PORT:-8004}:8001"
+      - "${TRITON_METRICS_PORT:-8005}:8002"
+    env_file:
+      - path: ./ai/.env
+        required: false
+    volumes:
+      - ./ai/model_repository:/models
+      - ~/.cache/huggingface:/app/.cache/huggingface
+    restart: unless-stopped
+    runtime: nvidia
+    deploy:
+      resources:
+        limits:
+          memory: 16G
+        reservations:
+          memory: 8G
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    shm_size: '512mb'
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/v2/health/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    networks:
+      - speakee-network
+
+# =============================================
+# Networks
+# =============================================
 networks:
   speakee-network:
     driver: bridge
-
-
-
+  speakee-dev-network:
+    driver: bridge
