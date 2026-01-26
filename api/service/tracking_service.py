@@ -218,7 +218,7 @@ def _build_weekly_response(daily_map: Dict, start_of_week: date, end_of_week: da
 
         daily_stats.append(stat)
 
-    avg_overall_week = 0.0
+    avg_overall_week = None
     if days_with_score > 0:
         avg_overall_week = round(total_week_overall_score / days_with_score, 2)
 
