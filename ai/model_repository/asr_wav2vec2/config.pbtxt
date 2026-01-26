@@ -27,7 +27,7 @@ dynamic_batching {
 # Multiple instances for concurrency
 instance_group [
   {
-    count: 1
+    count: 2
     kind: KIND_GPU
     gpus: [ 0 ]
   }
