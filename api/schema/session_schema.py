@@ -109,7 +109,7 @@ class SessionWithDetailsResponse(BaseModel):
     """Session response with scenario details and overall score"""
 
     id: int
-    scenario_id: int
+    scenario_id: Optional[int] = None
     start_time: Optional[datetime]
     end_time: Optional[datetime]
 
@@ -207,6 +207,7 @@ class MonthlySummaryResponse(BaseModel):
     daily_stats: List[DailyTaskStat]
     total_duration_hours: float
     average_monthly_score: float
+    active_days: int
 
 
 class DailyWeeklyStats(BaseModel):

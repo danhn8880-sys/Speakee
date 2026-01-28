@@ -1,4 +1,3 @@
-
 import calendar
 from datetime import date, datetime, time, timedelta
 from typing import Any, Dict, List
@@ -8,14 +7,17 @@ from loguru import logger
 
 from api.schema.api_response_schema import MessageResponse
 from api.schema.diary_schema import StreakResponse
-from api.schema.session_schema import (DailySummaryResponse, DailyTaskStat,
-                                       DailyWeeklyStats,
-                                       MonthlySummaryResponse,
-                                       SessionSimpleStatsResponse,
-                                       TrackingPoint, TrackingResponse,
-                                       WeeklySummaryResponse)
-from module.database.postgre.repository import (session_repository,
-                                                user_repository)
+from api.schema.session_schema import (
+    DailySummaryResponse,
+    DailyTaskStat,
+    DailyWeeklyStats,
+    MonthlySummaryResponse,
+    SessionSimpleStatsResponse,
+    TrackingPoint,
+    TrackingResponse,
+    WeeklySummaryResponse,
+)
+from module.database.postgre.repository import session_repository, user_repository
 from api.schema.session_schema import TrackingPoint, TrackingResponse
 from api.schema.session_schema import (
     WeeklySummaryResponse,
@@ -47,6 +49,7 @@ def _calculate_duration(session) -> float:
     delta = session.end_time - session.start_time
     minutes = delta.total_seconds() / 60
     return round(max(0, minutes), 2)
+
 
 def get_monthly_streaks(auth_id: int, month: int, year: int) -> StreakResponse:
     try:
@@ -95,16 +98,20 @@ def get_daily_summary(auth_id: int, target_date: date) -> MessageResponse:
     for session in sessions:
         if not session.start_time:
             continue
-        
+
         duration = _calculate_duration(session)
         total_duration += duration
-        
+
         tasks = session.completed_tasks or []
         total_tasks_count += len(tasks)
-        
+
         scenario_name = session.scenario.title if session.scenario else "Unknown"
-        scenario_tasks = session.scenario.expected_result if session.scenario and session.scenario.expected_result else []
-        
+        scenario_tasks = (
+            session.scenario.expected_result
+            if session.scenario and session.scenario.expected_result
+            else []
+        )
+
         session_list.append(
             SessionSimpleStatsResponse(
                 id=session.id,
@@ -126,6 +133,7 @@ def get_daily_summary(auth_id: int, target_date: date) -> MessageResponse:
             sessions=session_list,
         ),
     )
+
 
 def _get_week_time_range(target_date: date):
     start_of_week = target_date - timedelta(days=target_date.weekday())
@@ -156,11 +164,11 @@ def _aggregate_weekly_data(sessions: List, daily_map: Dict):
     for session in sessions:
         if not session.start_time:
             continue
-        
+
         d = session.start_time.date()
         if d in daily_map:
             bucket = daily_map[d]
-            
+
             # Tasks
             tasks = session.completed_tasks or []
             bucket["task_count"] += len(tasks)
@@ -175,15 +183,27 @@ def _aggregate_weekly_data(sessions: List, daily_map: Dict):
                     sent.development_feedback,
                 ]
                 if any(feedbacks):
-                    bucket["fluency"] += _get_sentence_feedback_score(sent.fluency_feedback)
-                    bucket["vocabulary"] += _get_sentence_feedback_score(sent.vocabulary_feedback)
-                    bucket["pronunciation"] += _get_sentence_feedback_score(sent.pronunciation_feedback)
-                    bucket["accuracy"] += _get_sentence_feedback_score(sent.accuracy_feedback)
-                    bucket["development"] += _get_sentence_feedback_score(sent.development_feedback)
+                    bucket["fluency"] += _get_sentence_feedback_score(
+                        sent.fluency_feedback
+                    )
+                    bucket["vocabulary"] += _get_sentence_feedback_score(
+                        sent.vocabulary_feedback
+                    )
+                    bucket["pronunciation"] += _get_sentence_feedback_score(
+                        sent.pronunciation_feedback
+                    )
+                    bucket["accuracy"] += _get_sentence_feedback_score(
+                        sent.accuracy_feedback
+                    )
+                    bucket["development"] += _get_sentence_feedback_score(
+                        sent.development_feedback
+                    )
                     bucket["count"] += 1
 
 
-def _build_weekly_response(daily_map: Dict, start_of_week: date, end_of_week: date, sessions: List):
+def _build_weekly_response(
+    daily_map: Dict, start_of_week: date, end_of_week: date, sessions: List
+):
     daily_stats = []
     total_tasks_week = 0
     total_week_overall_score = 0.0
@@ -193,16 +213,16 @@ def _build_weekly_response(daily_map: Dict, start_of_week: date, end_of_week: da
     for d in dates:
         bucket = daily_map[d]
         count = bucket["count"]
-        
+
         stat = DailyWeeklyStats(
-            date=d,
-            day_name=bucket["day_name"],
-            task_count=bucket["task_count"]
+            date=d, day_name=bucket["day_name"], task_count=bucket["task_count"]
         )
         total_tasks_week += bucket["task_count"]
-        
+
         # Calculate session count
-        stat.session_count = sum(1 for s in sessions if s.start_time and s.start_time.date() == d)
+        stat.session_count = sum(
+            1 for s in sessions if s.start_time and s.start_time.date() == d
+        )
 
         if count > 0:
             stat.fluency = round(bucket["fluency"] / count, 2)
@@ -211,7 +231,15 @@ def _build_weekly_response(daily_map: Dict, start_of_week: date, end_of_week: da
             stat.accuracy = round(bucket["accuracy"] / count, 2)
             stat.development = round(bucket["development"] / count, 2)
             stat.overall = round(
-                (stat.fluency + stat.vocabulary + stat.pronunciation + stat.accuracy + stat.development) / 5, 2
+                (
+                    stat.fluency
+                    + stat.vocabulary
+                    + stat.pronunciation
+                    + stat.accuracy
+                    + stat.development
+                )
+                / 5,
+                2,
             )
             total_week_overall_score += stat.overall
             days_with_score += 1
@@ -280,23 +308,27 @@ def _aggregate_monthly_data(sessions: List, daily_stats_map: Dict):
                 for fb in feedbacks:
                     if fb:
                         sent_scores.append(_get_sentence_feedback_score(fb))
-                
+
                 if sent_scores:
                     avg_sent = sum(sent_scores) / len(sent_scores)
                     total_score += avg_sent
                     score_count += 1
-    
+
     return total_duration_minutes, total_score, score_count
 
 
-def _build_monthly_response(daily_stats_map: Dict, total_duration_minutes: float, total_score: float, score_count: int):
+def _build_monthly_response(
+    daily_stats_map: Dict,
+    total_duration_minutes: float,
+    total_score: float,
+    score_count: int,
+):
     daily_stats_list = []
     dates = sorted(daily_stats_map.keys())
     for d in dates:
         daily_stats_list.append(
             DailyTaskStat(
-                date=d,
-                completed_tasks_count=daily_stats_map[d]["task_count"]
+                date=d, completed_tasks_count=daily_stats_map[d]["task_count"]
             )
         )
 
@@ -306,10 +338,16 @@ def _build_monthly_response(daily_stats_map: Dict, total_duration_minutes: float
 
     total_duration_hours = round(total_duration_minutes / 60, 2)
 
+    # Calculate active days (days with at least one task)
+    active_days = sum(
+        1 for d in daily_stats_map if daily_stats_map[d]["task_count"] > 0
+    )
+
     return MonthlySummaryResponse(
         daily_stats=daily_stats_list,
         total_duration_hours=total_duration_hours,
         average_monthly_score=avg_monthly_score,
+        active_days=active_days,
     )
 
 
@@ -325,9 +363,11 @@ def get_monthly_summary(auth_id: int, month: int, year: int) -> MessageResponse:
     )
 
     daily_stats_map = _init_monthly_stats_map(month, year, day_count)
-    
-    total_dur, total_score, score_cnt = _aggregate_monthly_data(sessions, daily_stats_map)
-    
+
+    total_dur, total_score, score_cnt = _aggregate_monthly_data(
+        sessions, daily_stats_map
+    )
+
     data = _build_monthly_response(daily_stats_map, total_dur, total_score, score_cnt)
 
     return MessageResponse(
@@ -354,9 +394,7 @@ def get_weekly_summary(auth_id: int, target_date: date) -> MessageResponse:
 
     start_dt, end_dt, start_of_week, end_of_week = _get_week_time_range(target_date)
 
-    sessions = session_repository.get_sessions_by_time_range(
-        user_id, start_dt, end_dt
-    )
+    sessions = session_repository.get_sessions_by_time_range(user_id, start_dt, end_dt)
 
     daily_map = _init_weekly_stats_map(start_of_week)
     _aggregate_weekly_data(sessions, daily_map)

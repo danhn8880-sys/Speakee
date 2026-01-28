@@ -1,5 +1,5 @@
 // src/components/diary/WeeklyTab.tsx
-import React from 'react';
+
 import { WeeklyData } from '../../types/diary';
 
 interface WeeklyTabProps {
@@ -43,14 +43,14 @@ export default function WeeklyTab({ data }: WeeklyTabProps) {
                     <h2 className="text-sm font-bold text-gray-900">Scores</h2>
                     <span className="text-xs font-bold text-orange-500 bg-orange-50 px-2 py-0.5 rounded-md">Average: {data.average_overall_week}</span>
                 </div>
-                
+
                 {/* Phần bảng điểm: Thêm overflow-x-auto để trượt ngang nếu màn hình nhỏ */}
                 <div className="overflow-auto custom-scroll flex-1 relative overscroll-none">
                     <table className="w-full text-left border-collapse min-w-[350px]">
                         <thead className="text-[9px] text-gray-400 font-bold uppercase tracking-wider sticky top-0 bg-white z-10 shadow-sm">
                             <tr>
                                 <th className="p-3 whitespace-nowrap">Date</th>
-                                <th className="p-2 text-center" title="Fluency">Fluency</th>
+                                <th className="p-2 text-center" title="Development">Dev</th>
                                 <th className="p-2 text-center" title="Vocabulary">Vocab</th>
                                 <th className="p-2 text-center" title="Pronunciation">Pronun</th>
                                 <th className="p-2 text-center" title="Accuracy">Accur</th>
@@ -67,11 +67,11 @@ export default function WeeklyTab({ data }: WeeklyTabProps) {
                                         </div>
                                     </td>
                                     {/* Các cột điểm chi tiết */}
-                                    <td className="p-2 text-center font-medium text-gray-600">{stat.fluency}</td>
+                                    <td className="p-2 text-center font-medium text-gray-600">{stat.development}</td>
                                     <td className="p-2 text-center font-medium text-gray-600">{stat.vocabulary}</td>
                                     <td className="p-2 text-center font-medium text-gray-600">{stat.pronunciation}</td>
                                     <td className="p-2 text-center font-medium text-gray-600">{stat.accuracy}</td>
-                                    
+
                                     <td className="p-3 text-center">
                                         <span className={`font-bold px-2 py-1 rounded-full text-[10px] 
                                             ${stat.overall > 0 ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-400'}`}>
