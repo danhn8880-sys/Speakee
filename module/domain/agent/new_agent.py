@@ -1,16 +1,17 @@
 import asyncio
 import datetime
-import json
+import random
 from typing import Any, AsyncIterator, Dict, List, Optional, Union, Type
 
 # LangChain & Google Imports
+from google.genai.errors import ClientError
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_google_genai._common import GoogleGenerativeAIError
 from langchain_core.messages import HumanMessage, SystemMessage, AIMessage, ToolMessage
 from langchain_core.tools import tool
 from pydantic import BaseModel
 from google.api_core.exceptions import ResourceExhausted, TooManyRequests
-from langchain_core.output_parsers import JsonOutputParser
+from module.domain.agent.agent import Agent as BackupAgent
 
 from settings import settings
 
@@ -21,12 +22,14 @@ from module.utils.log import Logger
 class KeyManager:
     """Class quản lý việc xoay vòng API Key"""
 
-    def __init__(self, keys: str):
+    def __init__(self, keys):
         if not keys:
             Logger.error("GEMINI_API_KEYS not found in .env")
             raise ValueError("GEMINI_API_KEYS not found in .env")
 
-        self.keys = keys
+        self.keys = list(keys)
+        random.shuffle(self.keys)
+
         self.current_index = 0
         self._lock = asyncio.Lock()
         Logger.info(f"Loaded {len(self.keys)} API keys.")
@@ -43,19 +46,28 @@ class KeyManager:
 class Agent:
     def __init__(
         self,
-        model: str = "models/gemma-3-27b-it",
+        model: str = "gemini-2.5-flash",
         temperature: float = 0,
         max_completion_tokens: int = 7000,
-        timeout: Optional[int] = 30,
+        timeout: Optional[int] = 10,
+        key_manager: Optional["KeyManager"] = None,
     ) -> None:
-        # Lấy keys từ env
-        keys = settings.API_KEYS_LIST
-        self.key_manager = KeyManager(keys)
+        # Sử dụng KeyManager được truyền vào, hoặc tạo mới nếu không có
+        if key_manager:
+            self.key_manager = key_manager
+        else:
+            keys = settings.API_KEYS_LIST
+            self.key_manager = KeyManager(keys)
 
         self.model_name = model
         self.temperature = temperature
         self.max_tokens = max_completion_tokens
         self.timeout = timeout
+        self.backup_agent = BackupAgent(
+            temperature=temperature,
+            max_completion_tokens=max_completion_tokens,
+            timeout=timeout
+        )
         # self.cache_model = None
 
     def _get_llm_instance(self, api_key: str):
@@ -70,20 +82,9 @@ class Agent:
         )
 
     @staticmethod
-    def _build_content(
-        system_prompt: str,
-        user_prompt: Union[str, List[Dict[str, Any]]],
-        response_schema: Optional[Union[Type[BaseModel], Dict[str, Any]]] = None,
-    ) -> List[Dict[str, Any]]:
-        instruction = f"Instruction:\n{system_prompt if system_prompt else 'You are a helpful assistant.'}\n\n"
-
-        # Nếu có schema, thêm hướng dẫn định dạng JSON vào prompt
-        if response_schema:
-            parser = JsonOutputParser(pydantic_object=response_schema)
-            instruction += f"CRITICAL: Output MUST be a valid JSON object only.\n{parser.get_format_instructions()}\n\n"
+    def _build_content(user_prompt):
         if isinstance(user_prompt, str):
-            return [{"type": "text", "text": instruction + user_prompt}]
-        user_prompt[0]["text"] = instruction + user_prompt[0]["text"]
+            return [{"type": "text", "text": user_prompt}]
         return user_prompt
 
     @staticmethod
@@ -100,6 +101,66 @@ class Agent:
                 }
             )
         return llm
+    
+    async def _invoke_backup(
+        self,
+        messages: List[Any],
+        tools: Optional[List[Any]] = None,
+        response_schema: Optional[Union[Type[BaseModel], Dict[str, Any]]] = None,
+        tool_choice: str = "auto",
+    ) -> Any:
+        """Hàm phụ trợ để gọi Backup LLM khi Gemini chết hết"""
+        Logger.warning(f"🔄 Switching to Backup LLM ({settings.BK_LLM_MODEL})...")
+        # Prefer the underlying LLM (e.g., ChatOpenAI) exposed by backup_agent
+        backup_llm = getattr(self.backup_agent, "model", None)
+
+        # If we have the raw LLM instance, operate on it (bind tools/schema)
+        if backup_llm is not None:
+            llm = backup_llm
+
+            # Bind tools if supported
+            if tools and hasattr(llm, "bind_tools"):
+                try:
+                    llm = llm.bind_tools(tools)
+                except Exception:
+                    pass
+
+            # Bind schema using this module's helper (works for ChatOpenAI-like objects)
+            if response_schema:
+                try:
+                    final_llm = self._bind_response_schema(llm, response_schema)
+                except Exception:
+                    final_llm = llm
+            else:
+                final_llm = llm
+
+            # Try to pass tool_choice if supported
+            if hasattr(final_llm, "bind"):
+                try:
+                    final_llm = final_llm.bind(tool_choice=tool_choice)
+                except Exception:
+                    pass
+
+            # Call the LLM interface
+            if hasattr(final_llm, "ainvoke"):
+                return await final_llm.ainvoke(messages)
+            elif hasattr(final_llm, "invoke"):
+                # sync invoke on async path (run in thread) - best-effort
+                loop = asyncio.get_running_loop()
+                return await loop.run_in_executor(None, final_llm.invoke, messages)
+
+        # As a fallback, try calling the BackupAgent's public `generate` (best-effort)
+        try:
+            return await self.backup_agent.generate(
+                system_prompt=None,
+                user_prompt=messages,
+                response_schema=response_schema,
+                tools=tools,
+                max_tool_rounds=0,
+            )
+        except Exception as e:
+            Logger.error(f"❌ Backup agent fallback failed: {e}")
+            raise
 
     async def _ainvoke_with_retry(
         self,
@@ -111,7 +172,9 @@ class Agent:
         """
         Hàm cốt lõi: Gọi LLM với cơ chế tự động đổi key khi gặp lỗi Quota.
         """
-        while True:
+        max_attempts = 2
+        attempts = 0
+        while attempts < max_attempts:
             current_key = await self.key_manager.rotate()
             llm = self._get_llm_instance(current_key)
             Logger.info("Current key: ..." + current_key[-6:])
@@ -120,32 +183,47 @@ class Agent:
             if tools:
                 llm = llm.bind_tools(tools)
 
-            # if response_schema:
-            #     final_llm = self._bind_response_schema(llm, response_schema)
-            # else:
-            #     final_llm = llm
+            if response_schema:
+                final_llm = self._bind_response_schema(llm, response_schema)
+            else:
+                final_llm = llm
 
             try:
                 # Thực thi
-                return await llm.ainvoke(messages)
+                return await final_llm.ainvoke(messages)
 
-            except (ResourceExhausted, TooManyRequests, GoogleGenerativeAIError) as e:
-                # LangChain thường bọc lỗi gốc vào message của nó
-                error_msg = str(e)
-                if "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
-                    Logger.error(
-                        f"⚠️ Phát hiện hết Quota (429). Đang đổi Key... Chi tiết: {error_msg[:100]}"
-                    )
-                    await asyncio.sleep(0.5)
-                    continue  # Quay lại vòng lặp while để thử key mới
+            except ClientError as e:
+                # Chỉ check code, không convert e sang string bừa bãi để tránh lỗi await json()
+                if e.code == 429 or "RESOURCE_EXHAUSTED" in str(e.message):
+                    attempts += 1
+                    Logger.warning(f"⚠️ Hết Quota (ClientError 429). Đang đổi Key... Msg: {e.message}")
+                    await asyncio.sleep(1) 
+                    continue
                 else:
-                    # Nếu là lỗi GoogleGenerativeAIError khác không phải 429 thì ném tiếp
+                    # Lỗi khác (400, 401...) thì ném ra luôn
+                    Logger.error(f"❌ ClientError khác (Code {e.code}): {e.message}")
                     raise e
 
+            # --- BẮT LỖI CŨ (SDK google-api-core) ---
+            except (ResourceExhausted, TooManyRequests) as e:
+                attempts += 1
+                Logger.warning(f"⚠️ Hết Quota (Legacy Error). Đang đổi Key...")
+                await asyncio.sleep(1)
+                continue
+
+            # --- BẮT LỖI CHUNG ---
             except Exception as e:
-                # Các lỗi khác (400, 500) thì throw luôn
-                Logger.error(f"LLM Error: {e}")
+                error_str = str(e)
+                # Check vét
+                if "429" in error_str or "quota" in error_str.lower():
+                    attempts += 1
+                    Logger.warning(f"⚠️ Hết Quota (Exception Detect). Đang đổi Key...")
+                    await asyncio.sleep(1)
+                    continue
+                Logger.error(f"❌ LLM Error không xác định: {e}")
                 raise e
+        Logger.error("🚨 TẤT CẢ KEY GEMINI ĐỀU HẾT QUOTA. CHUYỂN SANG BACKUP MODEL.")
+        return await self._invoke_backup(messages, tools, response_schema, tool_choice)
 
     async def generate(
         self,
@@ -158,11 +236,11 @@ class Agent:
     ) -> Any:
         messages: List[Any] = []
 
-        messages.append(
-            HumanMessage(
-                content=self._build_content(system_prompt, user_prompt, response_schema)
-            )
-        )
+        if system_prompt:
+            messages.append(SystemMessage(content=system_prompt))
+        messages.append(HumanMessage(content=self._build_content(user_prompt)))
+
+
 
         # --- Pha 1: Tool Execution Loop ---
         # Nếu có tools, chạy loop gọi tool trước
@@ -256,46 +334,77 @@ class Agent:
             Tokens as strings
         """
         messages: List[Any] = []
+        if system_prompt:
+            messages.append(SystemMessage(content=system_prompt))
+        messages.append(HumanMessage(content=self._build_content(user_prompt)))
 
-        messages.append(
-            HumanMessage(content=self._build_content(system_prompt, user_prompt))
-        )
+        max_attempts = 2
+        attempts = 0
+        gemini_success = False
 
-        # Logic retry cho stream hơi khác: nếu fail giữa chừng thì khó resume.
-        # Ở đây ta retry khi bắt đầu stream (kết nối).
-        while True:
+        # 1. Thử Stream với Gemini (Rotate Key)
+        while attempts < max_attempts:
             current_key = await self.key_manager.rotate()
             llm = self._get_llm_instance(current_key)
-            current_attempt_content = ""
+            Logger.info("Current key: ..." + current_key[-6:])
+            
             try:
+                # Test connection bằng cách stream chunk đầu tiên
                 async for chunk in llm.astream(messages):
                     content = getattr(chunk, "content", None)
                     if content:
-                        current_attempt_content += content
                         yield content
-                break  # Thành công thì thoát loop
-            except (ResourceExhausted, TooManyRequests, GoogleGenerativeAIError) as e:
-                # LangChain thường bọc lỗi gốc vào message của nó
-                error_msg = str(e)
-                if "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
-                    Logger.error(
-                        f"⚠️ Phát hiện hết Quota (429). Đang đổi Key... Chi tiết: {error_msg[:100]}"
-                    )
-                    # Thêm nội dung đã stream ra vào prompt nếu gặp lỗi -> tránh lặp
-                    if current_attempt_content:
-                        Logger.info(
-                            f"🔄 Appending partial content to history: {len(current_attempt_content)} chars"
-                        )
-                        messages.append(AIMessage(content=current_attempt_content))
-                    await asyncio.sleep(0.5)
-                    continue  # Quay lại vòng lặp while để thử key mới
-                else:
-                    # Nếu là lỗi GoogleGenerativeAIError khác không phải 429 thì ném tiếp
-                    raise e
+                        gemini_success = True
+                
+                if gemini_success:
+                    return # Thành công, thoát hàm
 
+                # Nếu stream rỗng (hiếm gặp) coi như xong
+                return 
+
+            except (ClientError, ResourceExhausted, TooManyRequests) as e:
+                # Logic check lỗi y hệt bên trên
+                is_quota_error = False
+                error_msg = str(e)
+                if "429" in str(getattr(e, 'code', '')) or "RESOURCE_EXHAUSTED" in str(e) or "quota" in error_msg.lower():
+                    is_quota_error = True
+                
+                if is_quota_error:
+                    attempts += 1
+                    # Logger.warning(f"Gemini Stream Fail key {attempts}. Trying next...")
+                    continue
+                else:
+                    raise e
             except Exception as e:
-                # Các lỗi khác (400, 500) thì throw luôn
-                Logger.error(f"LLM Error: {e}")
+                 if "429" in str(e): 
+                     attempts += 1
+                     continue
+                 raise e
+
+        # 2. Nếu Gemini chết hết -> Stream bằng Backup
+        if not gemini_success:
+            Logger.warning("🚨 Stream: Gemini exhausted. Switching to Backup Stream...")
+            try:
+                backup_llm = getattr(self.backup_agent, "model", None)
+
+                if backup_llm is not None:
+                    async for chunk in backup_llm.astream(messages):
+                        content = getattr(chunk, "content", None)
+                        if content:
+                            yield content
+                else:
+                    # Best-effort: try backup agent streaming method (may expect prompts)
+                    try:
+                        async for chunk in self.backup_agent.astream_generate(
+                            system_prompt=None, user_prompt=messages
+                        ):
+                            content = getattr(chunk, "content", None)
+                            if content:
+                                yield content
+                    except Exception:
+                        raise
+            except Exception as e:
+                Logger.error(f"❌ Backup Stream Error: {e}")
                 raise e
 
 
@@ -318,7 +427,10 @@ async def run_multiple_tasks(num_users: int):
         f"Người dùng 1: Hãy viết một slogan ngắn gọn, chỉ trả về câu slogan thôi.",
         # f"Người dùng 2: Hãy cho biết hôm nay là ngày mấy.",
         # f"Người dùng 3: Hãy viết giúp tôi một câu cảm thán.",
-        # f"Người dùng 3: Hãy cho biết một năm có mấy tháng.",
+        # f"Người dùng 4: Hãy cho biết một năm có mấy tháng.",
+        # f"Người dùng 1: Hãy viết một slogan ngắn gọn, chỉ trả về câu slogan thôi.",
+        # f"Người dùng 2: Hãy cho biết hôm nay là ngày mấy.",
+        # f"Người dùng 3: Hãy viết giúp tôi một câu cảm thán.",
     ]
 
     Logger.info(f"🚀 Bắt đầu gửi {num_users} request đồng thời...")
@@ -349,8 +461,7 @@ async def run_multiple_tasks(num_users: int):
         else:
             success_count += 1
             # In thử kết quả của vài user đầu tiên
-            if i < 3:
-                print(f"--- Kết quả User {i+1} ---\n{res}...\n")
+            print(f"--- Kết quả User {i+1} ---\n{res}...\n")
 
     Logger.info(f"✅ Hoàn thành {success_count}/{num_users} request.")
     Logger.info(f"⏱️ Tổng thời gian xử lý: {duration:.2f} giây.")

@@ -12,7 +12,8 @@ load_dotenv()
 origins = [
     o.strip()
     for o in os.getenv(
-        "BACKEND_CORS_ORIGINS", "http://localhost:5173, http://localhost:3000"
+        "BACKEND_CORS_ORIGINS",
+        "http://localhost:5173, http://localhost:3000, http://localhost:3002",
     ).split(",")
     if o.strip()
 ]
@@ -69,7 +70,7 @@ class Settings(BaseSettings):
 
     """Cấu hình JWT"""
     ACCESS_TOKEN_EXPIRE_SECONDS: int = int(
-        os.getenv("EXPIRE_TIME", str(60 * 60 * 24 * 7))
+        os.getenv("EXPIRE_TIME", str(60 * 60 * 24 * 30))
     )
     REFRESH_TOKEN_EXPIRE_SECONDS: int = int(
         os.getenv("REFRESH_EXPIRE_TIME", str(60 * 60 * 24 * 30))
@@ -107,10 +108,10 @@ class Settings(BaseSettings):
     MINIO_ENDPOINT: str = os.getenv("MINIO_ENDPOINT")
     MINIO_ACCESS_KEY: str = os.getenv("MINIO_ACCESS_KEY")
     MINIO_SECRET_KEY: str = os.getenv("MINIO_SECRET_KEY")
-
-    @property
-    def MINIO_SECURE(self) -> bool:
-        return self.ENVIRONMENT == "production"
+    MINIO_SECURE: bool = os.getenv("MINIO_SECURE")
+    # @property
+    # def MINIO_SECURE(self) -> bool:
+    #     return self.ENVIRONMENT == "production"
 
     PRESIGNED_URL_EXPIRY: int = int(os.getenv("MINIO_PRESIGNED_URL_EXPIRY", "3600"))
 
@@ -123,7 +124,6 @@ class Settings(BaseSettings):
     def MINIO_BUCKET(self) -> str:
         """Bucket chính dựa trên môi trường: speakee-dev hoặc speakee-prod"""
         return "speakee-dev" if self.ENVIRONMENT == "development" else "speakee-prod"
-
 
     # Public URL for client access (use domain instead of localhost)
     MINIO_PUBLIC_URL: str = os.getenv("MINIO_PUBLIC_URL")

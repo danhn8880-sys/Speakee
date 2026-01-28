@@ -16,6 +16,18 @@ RUN npm run build
 # Stage 2: Serve static files via Nginx
 FROM nginx:alpine
 COPY --from=build /app/dist /usr/share/nginx/html
-COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+# Copy template for envsubst
+COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
+
+# Default backend for production
+ENV API_BACKEND=api:8000
+
+# Use nginx's built-in envsubst support via docker-entrypoint.d
+# The nginx:alpine image automatically processes /etc/nginx/templates/*.template files
+# and outputs to /etc/nginx/conf.d/ with envsubst
+# We need to specify which vars to substitute (to avoid replacing nginx vars like $uri)
+ENV NGINX_ENVSUBST_TEMPLATE_SUFFIX=.template
+ENV NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx/conf.d
+
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

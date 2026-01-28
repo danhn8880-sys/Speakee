@@ -24,6 +24,12 @@ interface UseWebSocketReturn {
     connect: () => Promise<void>;
     disconnect: () => void;
     startConversation: () => Promise<void>;
+    setMessages: (messages: Message[]) => void;
+    // Task completion
+    completedTasks: string[];
+    expectedTasks: string[];
+    // Scenario details
+    scenarioData: ScenarioData | null;
 }
 
 export function useWebSocket({
@@ -36,6 +42,7 @@ export function useWebSocket({
     const [isRecording, setIsRecording] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [scenarioData, setScenarioData] = useState<ScenarioData | null>(null);
+    const [completedTasks, setCompletedTasks] = useState<string[]>([]);
 
     const conversationServiceRef = useRef<ConversationService | null>(null);
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -302,6 +309,10 @@ export function useWebSocket({
                     setError(errorMsg);
                     setConnectionState("failed");
                 },
+                onTaskCompleted: (newlyCompleted: string[], allCompleted: string[], _totalTasks: number, _explanation?: string) => {
+                    console.log("[useWebSocket] Task completed:", newlyCompleted);
+                    setCompletedTasks(allCompleted);
+                },
             };
 
             conversationServiceRef.current = new ConversationService(wsUrl, handlers);
@@ -509,6 +520,15 @@ export function useWebSocket({
 
     // Auto-connect
     useEffect(() => {
+        // Clear state on sessionId change to prevent stale data
+        setMessages([]);
+        setCompletedTasks([]);
+        setError(null);
+
+        if (!sessionId) {
+            return;
+        }
+
         if (autoConnect && sessionId) {
             connect();
         }
@@ -528,6 +548,12 @@ export function useWebSocket({
         connect,
         disconnect,
         startConversation,
+        setMessages,
+        // Task completion
+        completedTasks,
+        expectedTasks: scenarioData?.expected_result || [],
+        // Scenario details
+        scenarioData,
     };
 }
 

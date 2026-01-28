@@ -23,6 +23,7 @@ services:
       - REDIS_URL=redis://redis-dev:6379/0
       # Connect to prod MinIO via host port
       - MINIO_ENDPOINT=host.docker.internal:9010
+      - MINIO_SECURE=False
       # Connect to prod Triton via host ports
       - TRITON_SERVER_URL=host.docker.internal:8004
       - TRITON_GRPC_URL=host.docker.internal:8004
@@ -56,6 +57,7 @@ services:
       - REDIS_URL=redis://redis-dev:6379/0
       # Connect to prod MinIO via host port
       - MINIO_ENDPOINT=host.docker.internal:9010
+      - MINIO_SECURE=False
       - NUMBA_CACHE_DIR=/tmp/numba_cache
       - NUMBA_DISABLE_JIT=0
       # Connect to prod Triton via host ports
@@ -73,16 +75,21 @@ services:
   frontend-dev:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.dev
       args:
         - VITE_PRODUCTION=true
+        - VITE_BASE_URL_PRODUCTION=/api/v1
+        - VITE_BASE_URL_DEV=/api/v1
+        - VITE_WEBSOCKET_URL_PRODUCTION=/api/v1
+        - VITE_WEBSOCKET_URL_DEV=/api/v1
+        - VITE_GOOGLE_CLIENT_ID=815505953356-9hsajaj2tvmi5l4irtta565k5u8fllgi.apps.googleusercontent.com
     image: speakee-web-dev:latest
     pull_policy: build
     container_name: speakee-web-dev
     ports:
       - "3031:80"
-    env_file:
-      - frontend/.env.dev
+    # API_BACKEND is set in Dockerfile.dev (api-dev:8000)
+    # Can override here if needed: environment: - API_BACKEND=api-dev:8000
     networks:
       - speakee-dev-network
     depends_on:

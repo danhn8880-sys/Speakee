@@ -1,6 +1,6 @@
 name: "tts_chatterbox"
 backend: "python"
-max_batch_size: 4
+max_batch_size: 8
 
 input [
   {
@@ -26,14 +26,14 @@ output [
 
 # Dynamic batching for text inputs
 dynamic_batching {
-  preferred_batch_size: [ 1, 2, 4 ]
+  preferred_batch_size: [ 1, 2, 4, 8 ]
   max_queue_delay_microseconds: 10000
 }
 
 # Multiple instances for concurrency
 instance_group [
   {
-    count: 1
+    count: 2
     kind: KIND_GPU
     gpus: [ 0 ]
   }

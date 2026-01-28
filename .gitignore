@@ -12,6 +12,7 @@ wheels/
 # Virtual environments
 .venv
 .env
+.env.dev
 .env.sample
 database/.env
 database/postgres
@@ -45,3 +46,5 @@ ai/tts/chatterbox/checkpoints/
 *.onnx
 
 data/redis-dev
+data/minio-dev
+node_modules

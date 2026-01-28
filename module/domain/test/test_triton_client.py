@@ -86,7 +86,7 @@ async def test_tts():
 
         # Test Sentence Mode
         logger.info("   Testing Sentence Mode...")
-        audio_bytes = await triton_client.get_speech_from_text(text, mode="sentence")
+        audio_bytes = await triton_client.get_speech_from_text(text)
 
         if len(audio_bytes) > 0:
             output_path = OUTPUT_DIR / "tts_sentence.wav"

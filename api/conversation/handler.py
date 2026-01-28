@@ -10,17 +10,20 @@ from typing import Any, Dict, List, Optional
 
 from module.database.postgre.tables import Scenario
 from module.domain.agent.multi_agent import MultiAgentOrchestrator, RolePlayAgent
+from module.domain.agent.task_completion_agent import TaskCompletionAgent
 from module.domain.triton_client import triton_client
 from module.utils.log import Logger
 from module.worker.tasks import process_conversation_message
-
+from fastapi_sqlalchemy import db
+from module.database.postgre.repository import session_repository
 from .config import ConversationConfig
 
 
 class SentenceBuffer:
     """Buffer tokens và yield sentences khi detect punctuation"""
 
-    SENTENCE_ENDINGS = re.compile(r"[.!?]")
+    # Match ellipsis (...) first, then single punctuation marks
+    SENTENCE_ENDINGS = re.compile(r"\.{3}|[.!?]")
 
     def __init__(self):
         self.buffer = ""
@@ -74,10 +77,12 @@ class ConversationHandler:
         self.ai_role = self.scenario_data.ai_role
         self.user_role = self.scenario_data.user_role
         self.extra_info = self.scenario_data.extra_description
+        self.expected_result = self.scenario_data.expected_result or []
 
         # Multi-Agent Orchestrator
         self.multi_agent = MultiAgentOrchestrator()
-        Logger.info("Multi-Agent Orchestrator initialized")
+        # self.task_completion_agent = TaskCompletionAgent()
+        Logger.info("Multi-Agent Orchestrator and TaskCompletionAgent initialized")
 
         # Conversation history (simple list format)
         self.conversation_history: List[Dict[str, str]] = []
@@ -99,7 +104,12 @@ class ConversationHandler:
         # Track previous AI turn for saving (texts + audio bytes)
         self._last_ai_turn: Dict[str, list] = {"texts": [], "audio_bytes": []}
 
-        Logger.info("ConversationHandler initialized with multi-agent system")
+        # Track completed tasks for this session
+        self._completed_tasks: List[str] = []
+
+        Logger.info(
+            "ConversationHandler initialized with multi-agent system and task completion"
+        )
 
     async def process_user_audio_webm(self, audio_bytes: bytes):
         """
@@ -164,6 +174,9 @@ class ConversationHandler:
                     )
                 )
 
+            # Update session end_time on every user interaction
+            asyncio.create_task(self._update_session_end_time())
+
             # 2. Multi-Agent Streaming - Generate response và TTS song song
             Logger.info("Generating AI response with streaming multi-agent...")
             await self._send_text_chunk({"type": "status", "content": "Thinking..."})
@@ -175,7 +188,7 @@ class ConversationHandler:
         except Exception as e:
             Logger.exception(f"Error processing user audio: {e}")
             await self._send_text_chunk(
-                {"type": "error", "content": f"Error: {str(e)}"}
+                {"type": "error", "content": "Hệ thống gặp lỗi, vui lòng thử lại."}
             )
         finally:
             self._processing = False
@@ -314,7 +327,7 @@ class ConversationHandler:
 
             elif event_type == "suggestion":
                 suggestion_holder[0] = event.get("content", "")
-                Logger.debug(f"Suggestion: {suggestion_holder[0]}")
+                Logger.debug(f"Suggestion: {suggestion_holder}")
 
             elif event_type == "done":
                 # Flush remaining buffer
@@ -359,6 +372,10 @@ class ConversationHandler:
             "audio_bytes": collected_audio,
         }
 
+        # Check and update task completion (fire-and-forget)
+        if self.expected_result and not is_opening:
+            asyncio.create_task(self._check_and_update_task_completion())
+
     async def _send_text_chunk(self, data: Dict[str, Any]):
         """Override để gửi text qua WebSocket"""
         msg_type = data.get("type")
@@ -399,6 +416,14 @@ class ConversationHandler:
                     "type": "suggestion",
                     "content": data.get("content", ""),
                     "timestamp": data.get("timestamp", datetime.now().isoformat()),
+                }
+            )
+        elif msg_type == "error":
+            await self.websocket_handler.websocket.send_json(
+                {
+                    "type": "error",
+                    "error": data.get("content", "Unknown error"),
+                    "timestamp": datetime.now().isoformat(),
                 }
             )
 
@@ -460,6 +485,84 @@ class ConversationHandler:
             Logger.info(f"📤 Sent Celery task {task.id} for session {self.session_id}")
         except Exception as e:
             Logger.exception(f"Failed to send Celery task: {e}")
+
+    async def _update_session_end_time(self):
+        """Update session end_time timestamp (fire-and-forget)"""
+        if not self.session_id:
+            return
+        try:
+            from fastapi_sqlalchemy import db
+            from module.database.postgre.repository import session_repository
+
+            # Need to create db context since we're outside request scope
+            with db():
+                session_repository.update_end_time(self.session_id)
+            Logger.debug(f"Updated end_time for session {self.session_id}")
+        except Exception as e:
+            Logger.error(f"Failed to update session end_time: {e}")
+
+    async def _check_and_update_task_completion(self):
+        """
+        Kiểm tra xem user đã hoàn thành task nào mới và cập nhật DB.
+        Gửi WebSocket event nếu có task mới completed.
+        """
+        if not self.session_id or not self.expected_result:
+            return
+
+        try:
+            # Get current completed tasks from DB
+            with db():
+                current_completed = session_repository.get_completed_tasks(
+                    self.session_id
+                )
+
+            # Update local cache
+            self._completed_tasks = current_completed
+
+            # Call TaskCompletionAgent to check for newly completed tasks
+            result = await self.multi_agent.task_completion_agent.check_completion(
+                conversation_history=self.conversation_history,
+                expected_result=self.expected_result,
+                completed_tasks=self._completed_tasks,
+                scenario_title=self.scenario_title,
+                user_role=self.user_role,
+                ai_role=self.ai_role,
+            )
+
+            if result.newly_completed_tasks:
+                Logger.info(
+                    f"[TaskCompletion] New tasks completed: {result.newly_completed_tasks}"
+                )
+
+                # Update DB with new completed tasks
+                with db():
+                    session_repository.add_completed_tasks(
+                        self.session_id, result.newly_completed_tasks
+                    )
+
+                # Update local cache
+                self._completed_tasks.extend(result.newly_completed_tasks)
+
+                # Send WebSocket event
+                await self.websocket_handler.websocket.send_json(
+                    {
+                        "type": "task_completed",
+                        "newly_completed_tasks": result.newly_completed_tasks,
+                        "all_completed_tasks": self._completed_tasks,
+                        "total_tasks": len(self.expected_result),
+                        "explanation": result.explanation,
+                        "timestamp": datetime.now().isoformat(),
+                    }
+                )
+
+                Logger.info(
+                    f"[TaskCompletion] Progress: {len(self._completed_tasks)}/{len(self.expected_result)} tasks"
+                )
+
+        except Exception as e:
+            Logger.error(
+                f"[TaskCompletion] Failed to check/update task completion: {e}"
+            )
 
     async def cleanup(self):
         Logger.info("ConversationHandler cleaned up")

@@ -6,10 +6,15 @@ from fastapi import HTTPException, Request, UploadFile
 from sqlalchemy.exc import SQLAlchemyError
 
 from api.schema.api_response_schema import MessageResponse
-from api.schema.scenario_schema import ScenarioRequest, ScenarioResponse
+from api.schema.scenario_schema import (
+    ScenarioRequest,
+    ScenarioResponse,
+    ScenarioTypeResponse,
+)
 from module.database.minio_client import minio_client
-from module.database.postgre import Scenario, scenario_repository, user_repository
-from module.domain.agent.agent import Agent
+from module.database.postgre import Scenario
+from module.database.postgre.repository import scenario_repository, user_repository
+from module.domain.agent.new_agent import Agent
 
 
 async def custom_senario(data: ScenarioRequest) -> ScenarioRequest:
@@ -156,7 +161,7 @@ async def create_scenario(
         result = scenario_repository.create_scenario(scenario)
 
         if result:
-            scenario_response = ScenarioResponse.model_validate(result.__dict__)
+            scenario_response = ScenarioResponse.model_validate(result)
             return MessageResponse(
                 status_code=200, is_successful=True, data=scenario_response.model_dump()
             )
@@ -200,7 +205,10 @@ def get_all_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
 
         skip = (offset - 1) * limit
         data = scenario_repository.get_all_scenarios(user_id, skip, limit)
-
+        if not data:
+            return MessageResponse(
+                status_code=404, is_successful=False, data="Not found any scenarios"
+            )
         paginated_data = _format_paginated_data(data, offset, limit)
         data = paginated_data.get("items")
         metadata = {}
@@ -224,6 +232,33 @@ def get_user_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
 
         skip = (offset - 1) * limit
         data = scenario_repository.get_user_scenarios(user_id, skip, limit)
+        if not data:
+            return MessageResponse(
+                status_code=404, is_successful=False, data="Not found any scenarios"
+            )
+        paginated_data = _format_paginated_data(data, offset, limit)
+        data = paginated_data.get("items")
+        metadata = {}
+        metadata["has_more"] = paginated_data.get("has_more", False)
+        metadata["current_page"] = paginated_data.get("current_page", 1)
+
+        return MessageResponse(
+            status_code=200, is_successful=True, data=data, metadata=metadata
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal error: {e}")
+
+
+def get_system_scenarios(
+    offset: int = 1, limit: int = 10, search: Optional[str] = None
+):
+    try:
+        skip = (offset - 1) * limit
+        data = scenario_repository.get_system_scenarios(skip, limit, search)
+        if not data:
+            return MessageResponse(
+                status_code=404, is_successful=False, data="Not found any scenarios"
+            )
 
         paginated_data = _format_paginated_data(data, offset, limit)
         data = paginated_data.get("items")
@@ -238,11 +273,16 @@ def get_user_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
 
-def get_system_scenarios(offset: int = 1, limit: int = 10):
+def get_scenarios_by_type(
+    type_id: int, offset: int = 1, limit: int = 10, search: Optional[str] = None
+):
     try:
         skip = (offset - 1) * limit
-        data = scenario_repository.get_system_scenarios(skip, limit)
-
+        data = scenario_repository.get_scenarios_by_type(type_id, skip, limit, search)
+        if not data:
+            return MessageResponse(
+                status_code=404, is_successful=False, data="Not found any scenarios"
+            )
         paginated_data = _format_paginated_data(data, offset, limit)
         data = paginated_data.get("items")
         metadata = {}
@@ -252,6 +292,21 @@ def get_system_scenarios(offset: int = 1, limit: int = 10):
         return MessageResponse(
             status_code=200, is_successful=True, data=data, metadata=metadata
         )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal error: {e}")
+
+
+def get_all_scenario_types():
+    try:
+        types = scenario_repository.get_all_scenario_types()
+        if not types:
+            return MessageResponse(
+                status_code=404,
+                is_successful=False,
+                data="Not found any scenario types",
+            )
+        types = [ScenarioTypeResponse.model_validate(t.__dict__) for t in types]
+        return MessageResponse(status_code=200, is_successful=True, data=types)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
@@ -264,12 +319,12 @@ def get_scenario(id: int, auth_id: int):
                 status_code=404, is_successful=False, data="User not found"
             )
         data = scenario_repository.get_scenario(id)
-        if (not data) or (data.user_id not in [0, user_id]):
+        if (not data) or (data.user_id not in [0, 1, user_id]):
             return MessageResponse(
                 status_code=404, is_successful=False, data="Not found any scenarios"
             )
 
-        scenario = ScenarioResponse.model_validate(data.__dict__)
+        scenario = ScenarioResponse.model_validate(data)
         return MessageResponse(
             status_code=200, is_successful=True, data=scenario.model_dump()
         )

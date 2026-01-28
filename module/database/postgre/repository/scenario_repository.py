@@ -1,8 +1,9 @@
-from typing import Optional
 from fastapi_sqlalchemy import db
-from ..tables import Scenario, Session
+from ..tables import Scenario, Session, ScenarioType
 import json
+from typing import Optional
 from sqlalchemy import desc
+
 
 def create_scenario(data: Scenario):
     try:
@@ -15,16 +16,21 @@ def create_scenario(data: Scenario):
         raise
 
 
+def get_all_scenario_types():
+    return db.session.query(ScenarioType).all()
+
+
 def get_all_scenarios(user_id: int, skip: int = 1, limit: int = 10):
-    
+
     return (
         db.session.query(Scenario)
         .filter((Scenario.user_id == user_id) | (Scenario.user_id == 1))
         .order_by(desc(Scenario.id))
-        .offset(skip) 
+        .offset(skip)
         .limit(limit)
         .all()
     )
+
 
 def get_scenario_dict(id: int):
     """Get scenario as dict format for API responses"""
@@ -74,15 +80,16 @@ def get_user_scenarios(user_id: int, skip: int = 1, limit: int = 10):
         .all()
     )
 
-def get_system_scenarios(skip: int = 1, limit: int = 10):
-    return (
-        db.session.query(Scenario)
-        .filter(Scenario.user_id == 1)
-        .order_by(desc(Scenario.id))
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
+
+def get_system_scenarios(skip: int = 1, limit: int = 10, search: Optional[str] = None):
+    query = db.session.query(Scenario).filter(Scenario.user_id == 1)
+
+    # Add search filter if provided
+    if search:
+        query = query.filter(Scenario.title.ilike(f"%{search}%"))
+
+    return query.order_by(desc(Scenario.id)).offset(skip).limit(limit).all()
+
 
 def get_scenario(id: int):
     return db.session.query(Scenario).filter(Scenario.id == id).one_or_none()
@@ -96,6 +103,22 @@ def delete_scenario(id: int):
     except Exception as e:
         db.session.rollback()
         raise
+
+
+def get_scenarios_by_type(
+    type_id: int, skip: int = 0, limit: int = 10, search: str = None
+):
+    query = db.session.query(Scenario).filter((Scenario.type_id == type_id) & (Scenario.user_id == 1))
+
+    if search:
+        search_filter = or_(
+            Scenario.title.ilike(f"%{search}%"),
+            Scenario.ai_role.ilike(f"%{search}%"),
+            Scenario.user_role.ilike(f"%{search}%"),
+        )
+        query = query.filter(search_filter)
+
+    return query.order_by(desc(Scenario.id)).offset(skip).limit(limit).all()
 
 
 def get_scenario_by_session_id(session_id: int):

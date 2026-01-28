@@ -1,8 +1,9 @@
-from fastapi_sqlalchemy import db
-from sqlalchemy import DateTime, desc
-from datetime import datetime, timedelta
-from ..tables import Session
 
+from fastapi_sqlalchemy import db
+from sqlalchemy import DateTime, desc, or_
+from datetime import datetime, timedelta, date
+from ..tables import Session, Scenario
+from typing import Optional
 
 def create_session(data: Session):
     try:
@@ -15,16 +16,22 @@ def create_session(data: Session):
         raise
 
 
-def get_all_sessions(user_id: int, skip: int = 0, limit: int = 10):
+def get_all_sessions(user_id: int, skip: int = 0, limit: int = 10, _date: Optional[date] = None):
     """Lấy danh sách session của user có phân trang"""
-    return (
-        db.session.query(Session)
-        .filter(Session.user_id == user_id)
-        .order_by(desc(Session.last_active), desc(Session.id))
+    query = db.session.query(Session).filter(Session.user_id == user_id)
+
+    if _date:
+        from sqlalchemy import cast, Date
+        query = query.filter(cast(Session.start_time, Date) == _date)
+
+    sessions = (
+        query.order_by(desc(Session.end_time), desc(Session.id))
         .offset(skip)
         .limit(limit)
         .all()
     )
+    
+    return sessions
 
 
 def get_session(session_id: int, user_id: int):
@@ -33,6 +40,7 @@ def get_session(session_id: int, user_id: int):
         .filter((Session.id == session_id) & (Session.user_id == user_id))
         .first()
     )
+
 
 
 def get_sessions_by_scenario_id(
@@ -49,37 +57,54 @@ def get_sessions_by_scenario_id(
     )
 
 
+def get_sessions_by_scenario_type_id(
+    type_id: int, user_id: int, skip: int = 0, limit: int = 10
+):
+    """Lấy danh sách session theo loại kịch bản"""
+    return (
+        db.session.query(Session)
+        .join(Scenario, Session.scenario_id == Scenario.id)
+        .filter(Scenario.type_id == type_id, Session.user_id == user_id)
+        .order_by(desc(Session.id))
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+
 def get_session_by_sentence(id: int):
     return db.session.query(Session).filter(Session.id == id).one_or_none()
 
 
-def get_last_active_session(user_id: int):
-    """Get the most recent active session for a user (not ended)"""
+def get_recent_active_session(user_id: int, scenario_id: int):
+    """Get the most recent session for a user and scenario (by end_time, excluding old sessions without end_time)"""
     return (
         db.session.query(Session)
         .filter(
-            Session.user_id == user_id, Session.end_time == None  # Session not ended
+            Session.user_id == user_id,
+            Session.scenario_id == scenario_id,
+            Session.end_time != None,
         )
-        .order_by(desc(Session.last_active))
+        .order_by(desc(Session.end_time))
         .first()
     )
 
 
 def is_session_resumable(session: Session, timeout_minutes: int = 1) -> bool:
-    """Check if session is resumable (last_active within timeout)"""
-    if not session or not session.last_active:
+    """Check if session is resumable (end_time within timeout)"""
+    if not session or not session.end_time:
         return False
     threshold = datetime.now() - timedelta(minutes=timeout_minutes)
-    return session.last_active >= threshold
+    return session.end_time >= threshold
 
 
-def update_last_active(session_id: int):
-    """Update last_active timestamp for a session"""
+def update_end_time(session_id: int):
+    """Update end_time timestamp for a session (called on each user interaction)"""
     try:
         result = (
             db.session.query(Session)
             .filter(Session.id == session_id)
-            .update({Session.last_active: datetime.now()})
+            .update({Session.end_time: datetime.now()})
         )
         db.session.commit()
         return result > 0
@@ -123,3 +148,53 @@ def get_sessions_by_time_range(user_id: int, start_time: datetime, end_time: dat
         )
         .all()
     )
+
+
+def get_user_session_dates(user_id: int):
+    """Lấy tất cả start_time của session của user để tính streak"""
+    results = (
+        db.session.query(Session.start_time).filter(Session.user_id == user_id).all()
+    )
+    return [r[0] for r in results if r[0]]
+
+
+def add_completed_tasks(session_id: int, new_tasks: list[str]) -> bool:
+    """
+    Thêm các task mới vào danh sách completed_tasks của session.
+    Merge với existing tasks để tránh duplicate.
+
+    Args:
+        session_id: ID của session
+        new_tasks: Danh sách các task mới cần thêm
+
+    Returns:
+        True nếu update thành công, False nếu thất bại
+    """
+    if not new_tasks:
+        return True
+
+    try:
+        session = db.session.query(Session).filter(Session.id == session_id).first()
+        if not session:
+            return False
+
+        # Merge existing tasks với new tasks
+        existing_tasks = session.completed_tasks or []
+        updated_tasks = list(set(existing_tasks + new_tasks))
+
+        result = (
+            db.session.query(Session)
+            .filter(Session.id == session_id)
+            .update({Session.completed_tasks: updated_tasks})
+        )
+        db.session.commit()
+        return result > 0
+    except Exception as e:
+        db.session.rollback()
+        raise
+
+
+def get_completed_tasks(session_id: int) -> list[str]:
+    """Lấy danh sách completed_tasks của session"""
+    session = db.session.query(Session).filter(Session.id == session_id).first()
+    return session.completed_tasks if session and session.completed_tasks else []

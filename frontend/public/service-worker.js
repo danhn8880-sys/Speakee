@@ -11,19 +11,8 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
-self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    caches.match(event.request)
-      .then((response) => {
-        // Cache hit - trả về response từ cache
-        if (response) {
-          return response;
-        }
-        // Không có trong cache - thực hiện fetch từ mạng
-        return fetch(event.request);
-      })
-  );
-});
+// Manual fetch listener removed to allow Workbox and network requests to function correctly
+// All caching is now handled by Workbox's precacheAndRoute above
 
 self.addEventListener('activate', (event) => {
   self.clients.claim();

@@ -1,11 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import { authApi } from '@/services/authService';
 import { useNavigate } from 'react-router-dom';
 import { AxiosError } from 'axios';
 import { User } from '@/types/User';
 import LoadingScreen from '@/components/LoadingScreen';
+import { removeToken } from '@/utils/tokenStorage';
 
-type AuthUser = Omit<User,'auth_id'> | null;
+type AuthUser = Omit<User, 'auth_id'> | null;
 
 type AuthContextValue = {
   user: AuthUser;
@@ -14,6 +15,7 @@ type AuthContextValue = {
   refetch: () => Promise<void>;
   setUser: (u: AuthUser) => void;
   isLoggedIn: boolean;
+  logout: () => void;
 };
 
 const AuthContext = createContext<AuthContextValue>({
@@ -21,8 +23,9 @@ const AuthContext = createContext<AuthContextValue>({
   isLoading: true,
   error: null,
   isLoggedIn: false,
-  refetch: async () => {},
-  setUser: () => {},
+  refetch: async () => { },
+  setUser: () => { },
+  logout: () => { },
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -66,7 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      setIsLoggedIn(false); 
+      setIsLoggedIn(false);
       setError(err.message ?? 'Failed to fetch user');
     } finally {
       setIsLoading(false);
@@ -78,6 +81,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     fetchMe();
   }, []);
 
+  // Logout function
+  const logout = useCallback(() => {
+    removeToken();
+    setUser(null);
+    setIsLoggedIn(false);
+    navigate('/auth');
+  }, [navigate]);
+
   const value = useMemo<AuthContextValue>(() => ({
     user,
     isLoading,
@@ -85,7 +96,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     error,
     refetch: fetchMe,
     setUser,
-  }), [user, isLoading, error, isLoggedIn]);
+    logout,
+  }), [user, isLoading, error, isLoggedIn, logout]);
 
   return (
     <AuthContext.Provider value={value}>

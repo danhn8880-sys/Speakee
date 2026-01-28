@@ -21,7 +21,7 @@ class RedisClient:
     """
     Redis Client hỗ trợ:
     - Message Queue (Redis Streams) cho async processing
-    - Session caching với last_active tracking
+    - Session caching với end_time tracking
     - Performance cache cho scenario data
     """
 
@@ -68,7 +68,7 @@ class RedisClient:
                     raise
 
         except RedisError as e:
-            logger.warning(
+            raise Exception(
                 f"⚠️ Redis initialization failed: {e}. Continuing without Redis cache."
             )
 
@@ -313,7 +313,7 @@ class RedisClient:
             "scenario_id": scenario_id or "",
             "user_id": user_id or "",
             "websocket_connected": "1" if websocket_connected else "0",
-            "last_active": datetime.now().isoformat(),
+            "end_time": datetime.now().isoformat(),
             "conversation_started": "0",
         }
 
@@ -321,13 +321,13 @@ class RedisClient:
         await self.redis.expire(key, 3600)  # TTL 1 hour
         logger.info(f"📝 Session {session_id} cached in Redis")
 
-    async def update_last_active(self, session_id: int) -> None:
-        """Update last_active timestamp cho session."""
+    async def update_end_time(self, session_id: int) -> None:
+        """Update end_time timestamp cho session."""
         if not self.redis:
             raise RuntimeError("Redis not initialized")
 
         key = f"session:{session_id}"
-        await self.redis.hset(key, "last_active", datetime.now().isoformat())
+        await self.redis.hset(key, "end_time", datetime.now().isoformat())
         await self.redis.expire(key, 3600)  # Refresh TTL
 
     async def get_session_state(self, session_id: int) -> Optional[Dict[str, Any]]:
@@ -353,7 +353,7 @@ class RedisClient:
             ),
             "user_id": int(data["user_id"]) if data.get("user_id") else None,
             "websocket_connected": data.get("websocket_connected") == "1",
-            "last_active": data.get("last_active"),
+            "end_time": data.get("end_time"),
             "conversation_started": data.get("conversation_started") == "1",
         }
 
