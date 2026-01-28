@@ -42,33 +42,32 @@ Phân tích conversation history để:
 ## DANH SÁCH TASKS ĐÃ HOÀN THÀNH (bỏ qua những task này):
 {completed_tasks}
 
-## TIÊU CHÍ ĐÁNH GIÁ HOÀN THÀNH:
-1. User đã thực hiện hành động/nói lời tương ứng với task
-2. AI hoặc context trong conversation confirm/accept hành động đó
-3. Đạt được mục tiêu CƠ BẢN của task (không cần hoàn hảo)
-4. Hành động xảy ra trong conversation (không phải giả định)
+## TIÊU CHÍ ĐÁNH GIÁ HOÀN THÀNH (HÃY THOÁNG HƠN):
+1. **Ưu tiên Ý ĐỊNH:** Nếu user đã thể hiện rõ ý định thực hiện task và AI đã hiểu/phản hồi -> COI LÀ HOÀN THÀNH.
+2. **Không cần hoàn hảo:** Không bắt bẻ câu chữ, ngữ pháp hay sự chính xác tuyệt đối. Chỉ cần đạt được mục tiêu giao tiếp cơ bản.
+3. **Ngữ cảnh:** Chấp nhận cả những hành động được ngầm hiểu qua ngữ cảnh (ví dụ: AI nói "Cảm ơn đã thanh toán" -> user đã hoàn thành task thanh toán, dù user không nói rõ câu "Tôi thanh toán").
+4. **Flow tự nhiên:** Nếu cuộc hội thoại đã trôi qua điểm đó và sang ý mới -> khả năng cao là task trước đó đã xong.
 
 ## VÍ DỤ:
 Task: "Yêu cầu mở cửa"
- - Hoàn thành nếu user nói: "Mở cửa giúp tôi", "Bạn có thể mở cửa được không?"
- - KHÔNG hoàn thành nếu: user chỉ hỏi "Cửa đó là gì?"
+ - Hoàn thành nếu user nói: "Cửa", "Giúp tôi", "Open please" (đã hiểu ý).
+ - KHÔNG hoàn thành nếu: user nói chuyện hoàn toàn không liên quan.
 
 Task: "Hoàn thành thanh toán"
- - Hoàn thành nếu user: "Tôi dùng thẻ tín dụng", AI respond "Thanh toán thành công"
- - KHÔNG hoàn thành nếu: user chỉ nói "Thanh toán thế nào?"
+ - Hoàn thành nếu user: "Dùng thẻ", "Tiền mặt", hoặc AI nói "Xong rồi nhé".
+ - KHÔNG hoàn thành nếu: user chưa đề cập gì đến việc trả tiền.
 
 ## OUTPUT FORMAT - JSON:
 {{
   "newly_completed_tasks": ["Task 1", "Task 2"],
-  "explanation": "Giải thích tại sao (1-2 câu)"
+  "explanation": "Giải thích ngắn gọn (1 câu)"
 }}
 
 ## LƯU Ý QUAN TRỌNG:
 - Phải MATCH VĀO TEXT của expected tasks (sao chép nguyên đúng từ danh sách)
 - CHỈ trả về task CHƯA CÓ trong completed_tasks
 - Nếu không có task nào mới hoàn thành → trả về empty list: []
-- Hành động phải RÕ RÀNG xảy ra trong conversation, không phải dự đoán
-- Nếu task không rõ ràng hoàn thành → KHÔNG trả về (an toàn hơn false positive)
+- Hãy thiên về hướng **"YES" (cho điểm)** nếu thấy user đã nỗ lực giao tiếp đúng hướng.
 """
 
 

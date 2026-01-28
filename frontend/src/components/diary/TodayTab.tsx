@@ -1,6 +1,5 @@
 // src/components/diary/TodayTab.tsx
-import React from 'react';
-import { ClockIcon, FireIcon, TrophyIcon } from '@heroicons/react/24/solid';
+import { ClockIcon, TrophyIcon } from '@heroicons/react/24/solid';
 import { DailyData } from '../../types/diary'; // Import đúng Type
 
 interface TodayTabProps {
@@ -19,9 +18,9 @@ export default function TodayTab({ data }: TodayTabProps) {
                 <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm flex flex-col h-full">
                     <div className="flex flex-col h-full justify-between">
                         {/* Vòng tròn tiến độ */}
-                        <div className="flex flex-col items-center justify-center relative flex-1">
-                            <h2 className="absolute top-0 w-full text-center text-xs font-bold text-gray-400 uppercase tracking-widest">Daily Goal</h2>
-                            <div className="relative w-40 h-40 md:w-48 md:h-48 mt-6 md:mt-0">
+                        <div className="flex flex-col items-center justify-center flex-1 gap-6">
+                            <h2 className="w-full text-center text-xs font-bold text-gray-400 uppercase tracking-widest">Daily Goal</h2>
+                            <div className="relative w-40 h-40 md:w-48 md:h-48">
                                 <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
                                     <circle cx="50" cy="50" r="45" stroke="#f3f4f6" strokeWidth="8" fill="transparent" />
                                     <circle cx="50" cy="50" r="45" stroke="url(#gradient)" strokeWidth="8" fill="transparent" strokeDasharray="283" strokeDashoffset={offset} strokeLinecap="round" />
@@ -31,7 +30,7 @@ export default function TodayTab({ data }: TodayTabProps) {
                                     <span className="text-5xl font-extrabold text-gray-900">{data.total_tasks_count}</span>
                                 </div>
                             </div>
-                            <p className="mt-7 text-center text-sm font-bold text-gray-500">Mission: Complete 5 tasks!</p>
+                            <p className="text-center text-sm font-bold text-gray-500">Mission: Complete 5 tasks!</p>
                         </div>
 
                         {/* Thẻ thông tin nhỏ - chỉ còn time, xoá streak*/}

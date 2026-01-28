@@ -1,9 +1,8 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import axiosClient from '@/services/AxiosClient';
-import { CalendarDaysIcon } from '@heroicons/react/24/solid';
 
 import { ApiResponse, DailyData, WeeklyData, MonthlyData, StreakResponse } from '@/types/diary';
-import DragonSidebar from '@/components/diary/DragonSidebar';
+import StreakTab from '@/components/diary/StreakTab';
 import TodayTab from '@/components/diary/TodayTab';
 import WeeklyTab from '@/components/diary/WeeklyTab';
 import MonthlyTab from '@/components/diary/MonthlyTab';
@@ -26,11 +25,12 @@ const getEmptyWeeklyData = (start: string, end: string): WeeklyData => ({
 const getEmptyMonthlyData = (): MonthlyData => ({
     daily_stats: [],
     total_duration_hours: 0,
-    average_monthly_score: 0
+    average_monthly_score: 0,
+    active_days: 0
 });
 
 export default function DiaryPage() {
-    const [activeTab, setActiveTab] = useState<'today' | 'weekly' | 'monthly'>('today');
+    const [activeTab, setActiveTab] = useState<'today' | 'weekly' | 'monthly' | 'streak'>('today');
     const [loading, setLoading] = useState(true);
 
     const [weeklyData, setWeeklyData] = useState<WeeklyData | null>(null);
@@ -99,10 +99,7 @@ export default function DiaryPage() {
     return (
         <div className="w-full h-full bg-transparent flex items-center justify-center p-0 md:p-6">
             <div className="w-full max-w-md bg-white rounded-3xl border border-white/40 flex flex-col max-h-full overflow-hidden 
-                          md:w-full md:max-w-none md:h-full md:grid md:grid-cols-[400px_1fr] md:gap-0 md:shadow-2xl md:bg-white md:border-none md:rounded-2xl">
-
-                {/* 1. SIDEBAR: Truyền displayDays vào prop currentDays */}
-                <DragonSidebar currentDays={totalDays} />
+                          md:w-full md:max-w-none md:h-full md:flex md:flex-col md:gap-0 md:shadow-2xl md:bg-white md:border-none md:rounded-2xl">
 
                 {/* 2. MAIN CONTENT */}
                 <div className="flex flex-col h-full overflow-hidden relative">
@@ -112,7 +109,7 @@ export default function DiaryPage() {
                             <p className="hidden md:block text-xs text-gray-400 font-medium">Tracking your daily progress</p>
                         </div>
                         <div className="hidden md:flex bg-gray-100 p-1 rounded-lg">
-                            {(['today', 'weekly', 'monthly'] as const).map((tab) => (
+                            {(['today', 'weekly', 'monthly', 'streak'] as const).map((tab) => (
                                 <button key={tab} onClick={() => setActiveTab(tab)}
                                     className={`px-6 py-2 text-xs font-bold rounded-md capitalize transition-all ${activeTab === tab ? 'bg-orange-500 text-white shadow-md' : 'text-gray-500 hover:text-orange-600 hover:bg-white'}`}>
                                     {tab}
@@ -123,7 +120,7 @@ export default function DiaryPage() {
 
                     <div className="px-5 pb-5 md:p-8 md:bg-[#FAFAFA] flex-1 overflow-hidden flex flex-col h-full">
                         <div className="md:hidden bg-gray-100 p-1 rounded-full flex flex-shrink-0 mb-4">
-                            {(['today', 'weekly', 'monthly'] as const).map((tab) => (
+                            {(['today', 'weekly', 'monthly', 'streak'] as const).map((tab) => (
                                 <button key={tab} onClick={() => setActiveTab(tab)}
                                     className={`flex-1 py-2 text-sm font-bold rounded-full capitalize transition-all duration-200 ${activeTab === tab ? 'bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-md' : 'text-gray-500 hover:text-gray-700'}`}>
                                     {tab}
@@ -150,6 +147,10 @@ export default function DiaryPage() {
 
                                 {activeTab === 'monthly' && monthlyData && (
                                     <MonthlyTab data={monthlyData} />
+                                )}
+
+                                {activeTab === 'streak' && (
+                                    <StreakTab currentDays={totalDays} />
                                 )}
                             </>
                         )}

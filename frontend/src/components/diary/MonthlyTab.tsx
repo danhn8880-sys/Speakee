@@ -6,7 +6,7 @@ interface MonthlyTabProps {
 }
 
 export default function MonthlyTab({ data }: MonthlyTabProps) {
-    const totalDays = data.daily_stats.length;
+    const totalDays = data.active_days;
     const totalTasks = data.daily_stats.reduce((sum, day) => sum + day.completed_tasks_count, 0);
     const avgTasksPerDay = totalDays > 0 ? (totalTasks / totalDays).toFixed(1) : '0';
 

@@ -58,6 +58,7 @@ export interface MonthlyData {
   daily_stats: DailyTaskStat[];
   total_duration_hours: number;
   average_monthly_score: number;
+  active_days: number;
 }
 
 // 5. STREAK TYPES
