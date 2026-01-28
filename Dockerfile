@@ -56,5 +56,6 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
 
-# Run the application
-CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Run the application with Gunicorn (multi-worker support)
+# Workers = 2 * CPU cores + 1 (recommended), adjust via WORKERS env variable
+CMD ["gunicorn", "api.main:app", "-w", "13", "-k", "uvicorn.workers.UvicornWorker", "-b", "0.0.0.0:8000"]

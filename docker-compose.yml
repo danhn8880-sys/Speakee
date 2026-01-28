@@ -17,6 +17,7 @@ services:
       - POSTGRES_PORT=5432
       - REDIS_URL=redis://redis:6379/0
       - MINIO_ENDPOINT=minio:9000
+      - MINIO_SECURE=False
       - ENVIRONMENT=production
       # Direct Triton access
       - TRITON_SERVER_URL=triton-server:8001
@@ -47,6 +48,7 @@ services:
       - POSTGRES_PORT=5432
       - REDIS_URL=redis://redis:6379/0
       - MINIO_ENDPOINT=minio:9000
+      - MINIO_SECURE=False
       - NUMBA_CACHE_DIR=/tmp/numba_cache
       - NUMBA_DISABLE_JIT=0
       # Direct Triton access

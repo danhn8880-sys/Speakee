@@ -81,7 +81,7 @@ class ConversationHandler:
 
         # Multi-Agent Orchestrator
         self.multi_agent = MultiAgentOrchestrator()
-        #self.task_completion_agent = TaskCompletionAgent()
+        # self.task_completion_agent = TaskCompletionAgent()
         Logger.info("Multi-Agent Orchestrator and TaskCompletionAgent initialized")
 
         # Conversation history (simple list format)
@@ -188,7 +188,7 @@ class ConversationHandler:
         except Exception as e:
             Logger.exception(f"Error processing user audio: {e}")
             await self._send_text_chunk(
-                {"type": "error", "content": f"Error: {str(e)}"}
+                {"type": "error", "content": "Hệ thống gặp lỗi, vui lòng thử lại."}
             )
         finally:
             self._processing = False
@@ -327,7 +327,7 @@ class ConversationHandler:
 
             elif event_type == "suggestion":
                 suggestion_holder[0] = event.get("content", "")
-                Logger.debug(f"Suggestion: {suggestion_holder[0]}")
+                Logger.debug(f"Suggestion: {suggestion_holder}")
 
             elif event_type == "done":
                 # Flush remaining buffer
@@ -416,6 +416,14 @@ class ConversationHandler:
                     "type": "suggestion",
                     "content": data.get("content", ""),
                     "timestamp": data.get("timestamp", datetime.now().isoformat()),
+                }
+            )
+        elif msg_type == "error":
+            await self.websocket_handler.websocket.send_json(
+                {
+                    "type": "error",
+                    "error": data.get("content", "Unknown error"),
+                    "timestamp": datetime.now().isoformat(),
                 }
             )
 

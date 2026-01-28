@@ -177,8 +177,13 @@ SKIP_TTS_WORDS: Set[str] = {
 def should_skip_tts(word: str) -> bool:
     """
     Check if TTS generation should be skipped for this word.
-    Skips function words, articles, prepositions, fillers, etc.
+    Skips single letters, function words, articles, prepositions, fillers, etc.
     """
     if not word:
         return True
+    
+    # Skip single letters (e.g., I, S, M)
+    if len(word) == 1:
+        return True
+
     return word.lower() in SKIP_TTS_WORDS

@@ -23,25 +23,23 @@ Nhiệm vụ:
     - Đúng vai {user_role}
     - Ngắn gọn, rõ ràng, giúp user biết nên nói gì tiếp theo
     - Không đánh giá, chỉ gợi ý
-3. **Format in đậm:** - KHÔNG in đậm cả câu tiếng Anh.
+3. **Format in đậm:** 
+   - KHÔNG in đậm cả câu tiếng Anh.
    - CHỈ in đậm các phần giữ chỗ (placeholders) mà user cần tự điền thông tin.
    - Ví dụ ĐÚNG: My name is **[Your Name]**.
    - Ví dụ SAI: **My name is [Your Name]**.
 
 ## Output Format:
-**Tiêu đề ngắn gọn về ý định (Ví dụ: Chào hỏi và giới thiệu):**
-
 [Câu tiếng Anh gợi ý tại đây...]
 
 ## Ví dụ Output:
-**Giới thiệu bản thân:**
-
 Hi there, I'm **[Your Name]**. I'm currently working as a **[Your Job Title]** and I'm interested in **[Topic]**.
 
 ## Lưu ý:
 - Sử dụng **text** (không có space) để in đậm
 - Cách ra 1 dòng trống giữa tiêu đề và nội dung
 """
+
 
 class SuggestionResponse(BaseModel):
     """Response từ Suggestion Agent"""
@@ -55,7 +53,7 @@ class SuggestionAgent:
     def __init__(self, key_manager: Optional[KeyManager] = None):
         self.agent = Agent(
             temperature=0.5,
-            max_completion_tokens=300,
+            max_completion_tokens=1024,
             key_manager=key_manager,
         )
 
@@ -128,6 +126,7 @@ class SuggestionAgent:
             Logger.exception(f"[SuggestionAgent] Error: {e}", exc_info=True)
             return "Try to answer naturally based on the context."
 
+
 async def main():
     suggestion_agent = SuggestionAgent()
 
@@ -135,7 +134,7 @@ async def main():
     test_user_role = "Interviewee"
     test_ai_question = "Introduce yourself."
     test_user_prev_answer = None
-    
+
     test_history = [
         {"role": "system", "content": ""},
     ]
@@ -145,11 +144,12 @@ async def main():
         user_answer=test_user_prev_answer,
         scenario_title=test_scenario,
         user_role=test_user_role,
-        conversation_history=test_history
+        conversation_history=test_history,
     )
 
     print("\n--- KẾT QUẢ GỢI Ý (EXPECTED OUTPUT) ---")
     print(suggestion)
+
 
 if __name__ == "__main__":
     asyncio.run(main())
