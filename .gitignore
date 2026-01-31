@@ -1,7 +1,12 @@
+# ==========================================
+# Generated files
+# ==========================================
 tts/zonos/audio
 tts/chatterbox/audio
 
-# Python-generated files
+# ==========================================
+# Python
+# ==========================================
 __pycache__/
 *.py[oc]
 build/
@@ -9,29 +14,60 @@ dist/
 wheels/
 *.egg-info
 
+# ==========================================
 # Virtual environments
+# ==========================================
 .venv
+
+# ==========================================
+# Environment files (NEVER COMMIT SECRETS)
+# ==========================================
 .env
+.env.local
+.env.*.local
 .env.dev
+.env.prod
 .env.sample
 database/.env
-database/postgres
-logs/*
-
-data/minio
-data/postgre
-data/redis
-
-secrets/*
-*.log
-
+*/.env
 */.env.dev
 */.env.prod
 
+# ==========================================
+# Logs and Data
+# ==========================================
+logs/*
+data/minio
+data/minio-dev
+data/postgre
+data/redis
+data/redis-dev
+
+# ==========================================
+# Secrets
+# ==========================================
+secrets/*
+*.pem
+private_key.pem
+public_key.pem
+public_key_web.txt
+
+# ==========================================
+# Docker local overrides
+# ==========================================
+docker-compose.override.yml
+docker-compose.local.yml
+
+# ==========================================
+# Media files
+# ==========================================
+*.log
 *.mp4
 *.wav
 
+# ==========================================
 # AI Model files
+# ==========================================
 *.onnx
 *.pt
 *.pth
@@ -43,8 +79,15 @@ secrets/*
 ai/model_repository/*/1/model*
 ai/tts/chatterbox/checkpoints/
 
-*.onnx
-
-data/redis-dev
-data/minio-dev
+# ==========================================
+# Node.js
+# ==========================================
 node_modules
+frontend/node_modules
+
+# ==========================================
+# IDE
+# ==========================================
+.idea/
+*.swp
+*.swo.secrets

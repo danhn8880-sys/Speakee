@@ -209,39 +209,69 @@ migration-stamp:
 
 # === Docker Build ===
 docker-build-api:
-	@echo "Building API image with BuildKit cache..."
+	@echo "Building API image..."
 	docker compose build --progress=plain api
 
 docker-build-frontend:
 	@echo "Building frontend image..."
 	docker compose build --progress=plain frontend
 
-docker-build-all: docker-build-api docker-build-frontend
+docker-build-all:
+	@echo "Building all images..."
+	docker compose --profile all build --parallel
 	@echo "All images built!"
 
 docker-build: docker-build-all
 
-docker-build-dev:
-	docker compose -f docker-compose.dev.yml build --no-cache && docker compose -f docker-compose.dev.yml up -d
+# === Docker Profiles ===
+# Development (API + Worker + Frontend + Redis-dev)
+docker-dev:
+	@echo "Starting DEV environment..."
+	docker compose --profile dev up -d --build
+	@echo "DEV Services started!"
+	@echo "  Frontend: http://localhost:3031"
+	@echo "  API: http://localhost:5056"
+	@echo "  API Docs: http://localhost:5056/docs"
+
+# Production (Full stack)
+docker-prod:
+	@echo "Starting PRODUCTION environment..."
+	docker compose --profile prod up -d
+	@echo "PROD Services started!"
+	@echo "  Frontend: http://localhost:3030"
+	@echo "  API: http://localhost:5055"
+	@echo "  API Docs: http://localhost:5055/docs"
+
+# Infrastructure only (Postgres, Redis, MinIO)
+docker-infra:
+	@echo "Starting infrastructure services..."
+	docker compose --profile infra up -d
+	@echo "Infrastructure started!"
+	@echo "  PostgreSQL: localhost:5432"
+	@echo "  Redis: localhost:6379"
+	@echo "  MinIO: http://localhost:9011"
+
+# All services
+docker-all:
+	@echo "Starting ALL services..."
+	docker compose --profile all up -d
+	@echo "All services started!"
 
 docker-build-prod:
 	docker compose -f docker-compose.yml build --no-cache && docker compose -f docker-compose.yml up -d
 
 # === Docker Compose ===
-docker-up:
-	@echo "Starting all services with Docker Compose..."
-	docker compose up -d
-	@echo "Services started!"
-	@echo "Frontend: http://localhost:3030"
-	@echo "API: http://localhost:5055"
-	@echo "API Docs: http://localhost:5055/docs"
-	@echo ""
-	@echo "View logs: make docker-logs"
+docker-up: docker-prod
 
 docker-down:
 	@echo "Stopping all Docker services..."
-	docker compose down
+	docker compose --profile all down
 	@echo "Services stopped!"
+
+docker-down-dev:
+	@echo "Stopping DEV services..."
+	docker compose --profile dev down
+	@echo "DEV services stopped!"
 
 docker-restart: docker-down docker-up
 	@echo "Services restarted!"
@@ -249,6 +279,10 @@ docker-restart: docker-down docker-up
 docker-logs:
 	@echo "Showing logs..."
 	docker compose logs -f
+
+docker-logs-dev:
+	@echo "Showing DEV logs..."
+	docker compose --profile dev logs -f
 
 docker-ps:
 	@echo "Docker containers status:"
