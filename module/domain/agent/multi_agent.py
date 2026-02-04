@@ -52,6 +52,8 @@ class MultiAgentOrchestrator:
         ai_role: str,
         user_role: str,
         extra_info: Optional[List[str]] = None,
+        expected_result: Optional[List[str]] = None,
+        completed_tasks: Optional[List[str]] = None,
         conversation_history: Optional[List[Dict[str, str]]] = None,
         is_opening: bool = False,
     ) -> AsyncIterator[Dict[str, Any]]:
@@ -99,6 +101,8 @@ class MultiAgentOrchestrator:
                 ai_role=ai_role,
                 user_role=user_role,
                 extra_info=extra_info,
+                expected_result=expected_result,
+                completed_tasks=completed_tasks,
                 conversation_history=conversation_history,
                 is_opening=is_opening,
                 is_streaming=True,
