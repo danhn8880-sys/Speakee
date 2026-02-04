@@ -1,8 +1,8 @@
 import uuid
 from typing import Optional
 
-from ai.agent.client_langchain import LangChainClient
-from ai.agent.prompt import analyzer_system_prompt, analyzer_user_prompt
+from module.domain.agent.agent import Agent as LangChainClient
+from module.domain.agent.prompt import analyzer_system_prompt, analyzer_user_prompt
 from api.schema.scenario import ScenarioAnalysis
 from module.utils.log import Logger
 
@@ -10,7 +10,6 @@ from module.utils.log import Logger
 class ScenarioAnalyzer:
     def __init__(self):
         self.llm_client = LangChainClient(
-            model="Qwen/Qwen2.5-14B-Instruct-GPTQ-Int4",
             temperature=0.7,  # Creative but controlled
             max_completion_tokens=3000,
         )
