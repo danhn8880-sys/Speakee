@@ -212,7 +212,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
-      - ./data/postgre:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
     networks:
       - speakee-network
     healthcheck:
@@ -229,7 +229,7 @@ services:
     ports:
       - "6379:6379"
     volumes:
-      - ./data/redis:/data
+      - redis_data:/data
     command: redis-server --appendonly yes
     networks:
       - speakee-network
@@ -259,7 +259,7 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
     volumes:
-      - ./data/minio:/data
+      - minio_data:/data
       - ./scripts/minio-entrypoint.sh:/usr/bin/minio-entrypoint.sh:ro
     entrypoint: ["/bin/sh", "/usr/bin/minio-entrypoint.sh"]
     networks:
@@ -321,3 +321,8 @@ networks:
     driver: bridge
   speakee-dev-network:
     driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
