@@ -294,6 +294,8 @@ class ConversationHandler:
             ai_role=self.ai_role,
             user_role=self.user_role,
             extra_info=self.extra_info,
+            expected_result=self.expected_result,
+            completed_tasks=self._completed_tasks,
             conversation_history=self.conversation_history,
             is_opening=is_opening,
         ):
