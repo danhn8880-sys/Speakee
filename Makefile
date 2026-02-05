@@ -241,7 +241,7 @@ up-shared:
 up-dev:
 	@echo "Starting DEV environment..."
 	docker compose -f docker-compose.yml up -d
-	docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build frontend-dev api-dev worker-dev
 	@echo "DEV environment started!"
 	@echo "  Frontend: http://localhost:${WEB_DEV_PORT:-3031}"
 	@echo "  API: http://localhost:${API_DEV_PORT:-5056}"

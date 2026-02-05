@@ -30,8 +30,14 @@ services:
       - TRITON_SERVER_URL=triton-server:8001
       - TRITON_GRPC_URL=triton-server:8001
       - TRITON_HTTP_URL=triton-server:8000
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
     volumes:
       - ./logs:/app/logs
+      - ./api:/app/api
+      - ./module:/app/module
+      - ./settings.py:/app/settings.py
+      - ./alembic.ini:/app/alembic.ini
+      - ./static:/app/static
     networks:
       - speakee-shared-network
     depends_on:
@@ -69,6 +75,11 @@ services:
       - TRITON_HTTP_URL=triton-server:8000
     volumes:
       - ./logs:/app/logs
+      - ./api:/app/api
+      - ./module:/app/module
+      - ./settings.py:/app/settings.py
+      - ./alembic.ini:/app/alembic.ini
+      - ./static:/app/static
     networks:
       - speakee-shared-network
     depends_on:
