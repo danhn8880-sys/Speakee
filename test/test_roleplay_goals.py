@@ -37,12 +37,12 @@ async def test_roleplay_with_goals():
     print("🧪 TEST: RolePlayAgent với Goals")
     print("=" * 60)
     print(f"\n📋 Scenario: {scenario_title}")
-    print(f"🎯 Goals cần hoàn thành:")
+    print("🎯 Goals cần hoàn thành:")
     for i, goal in enumerate(expected_result, 1):
         status = "✅" if goal in completed_tasks else "⬜"
         print(f"   {status} {i}. {goal}")
     
-    print(f"\n💬 User vừa nói: 'Highland Coffee, please.'")
+    print("\n💬 User vừa nói: 'Highland Coffee, please.'")
     print("-" * 60)
     
     # Test 1: Opening message
