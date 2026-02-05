@@ -1,6 +1,11 @@
 import { Link } from 'react-router-dom'
+import { useEffect } from 'react'
 
 export default function NotFoundPage() {
+  useEffect(() => {
+    document.title = '404 - Không tìm thấy - Speakee';
+    return () => { document.title = 'Speakee'; };
+  }, []);
   return (
     <div className="flex items-center justify-center h-screen flex-col">
       <h1 className="text-9xl font-bold mb-4 text-primary-400">404</h1>

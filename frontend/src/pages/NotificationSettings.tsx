@@ -1,8 +1,13 @@
 import { notificationService } from '@/services/notificationService';
 import { Bell } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useEffect } from 'react';
 
 export default function NotificationSettings() {
+    useEffect(() => {
+        document.title = 'Cài đặt thông báo - Speakee';
+        return () => { document.title = 'Speakee'; };
+    }, []);
 
     const handleEnable = async () => {
         try {

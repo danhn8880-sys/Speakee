@@ -93,7 +93,8 @@ function ActivityCard({ item }: { item: ActivityItem }) {
 
 export default function HistoryPage() {
     useEffect(() => {
-        document.title = 'Activity — History';
+        document.title = 'Lịch sử hoạt động - Speakee';
+        return () => { document.title = 'Speakee'; };
     }, []);
 
     const [customOpen, setCustomOpen] = useState(false);

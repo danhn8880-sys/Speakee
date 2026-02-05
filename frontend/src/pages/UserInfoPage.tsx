@@ -69,7 +69,7 @@ export default function UserInfoPage() {
   return (
     <>
       <Helmet>
-        <title>Thông tin người dùng | AI English Learning App</title>
+        <title>Thông tin người dùng - Speakee</title>
         <meta name="description" content="Nhập thông tin người dùng để cá nhân hóa trải nghiệm ứng dụng AI" />
         <meta name="keywords" content="thông tin người dùng, form, ứng dụng AI, học tiếng Anh" />
       </Helmet>
