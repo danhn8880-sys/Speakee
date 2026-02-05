@@ -69,7 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      setIsLoggedIn(false);
+      setIsLoggedIn(true);
       setError(err.message ?? 'Failed to fetch user');
     } finally {
       setIsLoading(false);
