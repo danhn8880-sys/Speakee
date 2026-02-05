@@ -287,7 +287,7 @@ export default function FeedbackPage() {
     development: 0,
     vocabulary: 0,
   });
-  const [expandedSentences, setExpandedSentences] = useState<Set<number>>(new Set());
+  const [expandedSentence, setExpandedSentence] = useState<number | null>(null);
   const [isPending, setIsPending] = useState(false);
 
   // Polling refs
@@ -389,12 +389,7 @@ export default function FeedbackPage() {
   };
 
   const toggleSentence = (id: number) => {
-    setExpandedSentences(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    setExpandedSentence(prev => (prev === id ? null : id));
   };
 
   const getScoreColor = (score: number) => {
@@ -557,11 +552,11 @@ export default function FeedbackPage() {
                         </div>
                       </div>
                     </div>
-                    <span className="text-gray-400">{expandedSentences.has(sentence.id) ? '▲' : '▼'}</span>
+                    <span className="text-gray-400">{expandedSentence === sentence.id ? '▲' : '▼'}</span>
                   </button>
 
                   {/* Expanded Content */}
-                  {expandedSentences.has(sentence.id) && (
+                  {expandedSentence === sentence.id && (
                     <div className="px-4 pb-4 border-t border-gray-100">
                       {/* AI Content - Commented out
                       {sentence.ai_content && sentence.ai_content.length > 0 && (
