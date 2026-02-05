@@ -1,0 +1,93 @@
+# ============================================
+# Speakee - Common Service Templates
+# Base configurations inherited by dev and prod
+# ============================================
+
+services:
+  # =============================================
+  # API Service - Base Template
+  # =============================================
+  api-base:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    env_file:
+      - .env
+    environment:
+      # Shared service connections
+      - POSTGRES_SERVER=postgres
+      - POSTGRES_PORT=5432
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_SECURE=False
+      # Triton AI service
+      - TRITON_SERVER_URL=triton-server:8001
+      - TRITON_GRPC_URL=triton-server:8001
+      - TRITON_HTTP_URL=triton-server:8000
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - speakee-shared-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    restart: unless-stopped
+
+  # =============================================
+  # Worker Service - Base Template (Celery)
+  # =============================================
+  worker-base:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_SERVER=postgres
+      - POSTGRES_PORT=5432
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_SECURE=False
+      - NUMBA_CACHE_DIR=/tmp/numba_cache
+      - NUMBA_DISABLE_JIT=0
+      - TRITON_SERVER_URL=triton-server:8001
+      - TRITON_GRPC_URL=triton-server:8001
+      - TRITON_HTTP_URL=triton-server:8000
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - speakee-shared-network
+    depends_on:
+      - postgres
+      - minio
+    restart: unless-stopped
+
+  # =============================================
+  # Frontend Service - Base Template
+  # =============================================
+  frontend-base:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/frontend/Dockerfile
+      args:
+        - VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID:-}
+    networks:
+      - speakee-shared-network
+    restart: unless-stopped
+
+  # =============================================
+  # Redis Service - Base Template
+  # =============================================
+  redis-base:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    networks:
+      - speakee-shared-network
+    restart: unless-stopped
+
+# =============================================
+# Networks
+# =============================================
+networks:
+  speakee-shared-network:
+    external: true
