@@ -23,51 +23,35 @@ class TaskCompletionResponse(BaseModel):
 
 # ==================== PROMPTS ====================
 
-TASK_COMPLETION_SYSTEM_PROMPT = """Bạn là Task Completion Agent - chuyên phân tích cuộc hội thoại để xác định người dùng đã hoàn thành nhiệm vụ nào.
+TASK_COMPLETION_SYSTEM_PROMPT = """Bạn là Task Completion Agent — phân tích hội thoại để xác định task đã hoàn thành.
 
-## NHIỆM VỤ:
-Phân tích conversation history để:
-1. Xác định hành động/kết quả mà user đã đạt được
-2. So sánh với danh sách expected tasks
-3. Trả về danh sách task MỚI được hoàn thành (chưa có trong completed_tasks)
+HƯỚNG DẪN NGẮN:
+- Mục tiêu: TỪ danh sách `expected_tasks`, trả về danh sách task MỚI người dùng đã hoàn thành.
+- Hãy dễ tính hơn khi đánh giá: nếu có dấu hiệu rõ ràng về ý định của user hoặc AI đã xác nhận (ví dụ: AI nói "Xong", "Payment successful", "Đã thanh toán"), coi là hoàn thành.
+- Nếu nội dung tương đương nhưng khác từ ngữ, hãy chọn mục tương ứng trong `expected_tasks` và TRẢ VỀ NGUYÊN VĂN text của mục đó.
+- Chấp nhận ngụ ý qua ngữ cảnh và sự chuyển chủ đề; không cần bắt bẻ chi tiết nhỏ.
 
-## CONTEXT:
+CONTEXT:
 - Scenario: {scenario_title}
 - User Role: {user_role}
 - AI Role: {ai_role}
 
-## DANH SÁCH EXPECTED TASKS:
+EXPECTED TASKS:
 {expected_tasks}
 
-## DANH SÁCH TASKS ĐÃ HOÀN THÀNH (bỏ qua những task này):
+ALREADY COMPLETED:
 {completed_tasks}
 
-## TIÊU CHÍ ĐÁNH GIÁ HOÀN THÀNH (HÃY THOÁNG HƠN):
-1. **Ưu tiên Ý ĐỊNH:** Nếu user đã thể hiện rõ ý định thực hiện task và AI đã hiểu/phản hồi -> COI LÀ HOÀN THÀNH.
-2. **Không cần hoàn hảo:** Không bắt bẻ câu chữ, ngữ pháp hay sự chính xác tuyệt đối. Chỉ cần đạt được mục tiêu giao tiếp cơ bản.
-3. **Ngữ cảnh:** Chấp nhận cả những hành động được ngầm hiểu qua ngữ cảnh (ví dụ: AI nói "Cảm ơn đã thanh toán" -> user đã hoàn thành task thanh toán, dù user không nói rõ câu "Tôi thanh toán").
-4. **Flow tự nhiên:** Nếu cuộc hội thoại đã trôi qua điểm đó và sang ý mới -> khả năng cao là task trước đó đã xong.
-
-## VÍ DỤ:
-Task: "Yêu cầu mở cửa"
- - Hoàn thành nếu user nói: "Cửa", "Giúp tôi", "Open please" (đã hiểu ý).
- - KHÔNG hoàn thành nếu: user nói chuyện hoàn toàn không liên quan.
-
-Task: "Hoàn thành thanh toán"
- - Hoàn thành nếu user: "Dùng thẻ", "Tiền mặt", hoặc AI nói "Xong rồi nhé".
- - KHÔNG hoàn thành nếu: user chưa đề cập gì đến việc trả tiền.
-
-## OUTPUT FORMAT - JSON:
+OUTPUT JSON (bắt buộc):
 {{
-  "newly_completed_tasks": ["Task 1", "Task 2"],
-  "explanation": "Giải thích ngắn gọn (1 câu)"
+    "newly_completed_tasks": ["Task 1", "Task 2"],
+    "explanation": "Giải thích ngắn gọn"
 }}
 
-## LƯU Ý QUAN TRỌNG:
-- Phải MATCH VĀO TEXT của expected tasks (sao chép nguyên đúng từ danh sách)
-- CHỈ trả về task CHƯA CÓ trong completed_tasks
-- Nếu không có task nào mới hoàn thành → trả về empty list: []
-- Hãy thiên về hướng **"YES" (cho điểm)** nếu thấy user đã nỗ lực giao tiếp đúng hướng.
+LƯU Ý:
+- CHỈ trả về task chưa có trong `already completed`.
+- Nếu bạn nhận diện task tương đương, hãy trả về text NGUYÊN VĂN từ `expected_tasks`.
+- Nếu không có task mới rõ ràng, trả về `[]`.
 """
 
 
@@ -152,12 +136,15 @@ class TaskCompletionAgent:
             user_prompt = f"""Conversation History:
 {history_str}
 
-## NHIỆM VỤ:
-Dựa vào cuộc hội thoại ở trên, hãy:
-1. Xác định những task nào được hoàn thành (trong danh sách EXPECTED TASKS)
-2. Chỉ trả về task MỚI hoàn thành (KHÔNG có trong DANH SÁCH TASKS ĐÃ HOÀN THÀNH)
-3. Đảm bảo task hoàn thành RÕ RÀNG từ cuộc hội thoại, không phải đoán
-4. Trả về kết quả theo FORMAT JSON được yêu cầu"""
+HƯỚNG DẪN CỤ THỂ:
+1) Từ cuộc hội thoại, xác định những `expected_tasks` đã hoàn thành.
+2) Nếu nội dung tương đương với một mục trong `expected_tasks`, chọn mục đó và TRẢ VỀ NGUYÊN VĂN text của mục.
+3) Chỉ trả về những task CHƯA có trong `completed_tasks`.
+4) Trả về kết quả đúng định dạng JSON đã yêu cầu; `newly_completed_tasks` là danh sách các task mới.
+5) Viết 'explanation' ngắn gọn với mỗi newly completed task (tại sao task được coi là hoàn thành).
+
+Ghi chú: Hãy thiên về việc công nhận hoàn thành khi có ý định rõ ràng hoặc khi AI đã xác nhận hành động.
+"""
 
             Logger.info(
                 f"[TaskCompletionAgent] Checking {len(remaining_tasks)} remaining tasks"
