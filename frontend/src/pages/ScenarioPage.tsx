@@ -171,6 +171,20 @@ export default function ScenarioPage() {
     // Audio player for stopping all audio on session end
     const { stopAllAudio } = useAudioPlayer();
 
+    // Update document title when scenario data is available
+    useEffect(() => {
+        if (scenarioData?.title) {
+            document.title = `${scenarioData.title} - Speakee`;
+        } else {
+            document.title = 'Cuộc hội thoại - Speakee';
+        }
+
+        // Cleanup: restore default title when leaving
+        return () => {
+            document.title = 'Speakee';
+        };
+    }, [scenarioData?.title]);
+
     // Auto-connect WebSocket when session is ready
     useEffect(() => {
         if (sessionId && !sessionError) {
