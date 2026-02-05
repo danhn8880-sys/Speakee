@@ -440,7 +440,7 @@ export default function FeedbackPage() {
   return (
     <>
       <Helmet>
-        <title>SPEAKEE - Feedback Summary</title>
+        <title>Phản hồi - Speakee</title>
       </Helmet>
 
       <div className="min-h-screen px-4 py-8 bg-gradient-to-br from-slate-50 to-slate-100">

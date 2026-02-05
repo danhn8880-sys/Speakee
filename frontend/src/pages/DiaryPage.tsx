@@ -1,6 +1,14 @@
 import { useState, useEffect } from 'react';
 import axiosClient from '@/services/AxiosClient';
 
+// Set page title
+const usePageTitle = () => {
+  useEffect(() => {
+    document.title = 'Nhật ký - Speakee';
+    return () => { document.title = 'Speakee'; };
+  }, []);
+};
+
 import { ApiResponse, DailyData, WeeklyData, MonthlyData, StreakResponse } from '@/types/diary';
 import StreakTab from '@/components/diary/StreakTab';
 import TodayTab from '@/components/diary/TodayTab';
@@ -30,6 +38,7 @@ const getEmptyMonthlyData = (): MonthlyData => ({
 });
 
 export default function DiaryPage() {
+    usePageTitle();
     const [activeTab, setActiveTab] = useState<'today' | 'weekly' | 'monthly' | 'streak'>('today');
     const [loading, setLoading] = useState(true);
 

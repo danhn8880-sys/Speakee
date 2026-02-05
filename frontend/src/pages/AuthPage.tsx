@@ -64,8 +64,8 @@ export default function AuthPage() {
   return (
     <>
       <Helmet>
-        <title>Login or Register - Speakee</title>
-        <meta name="description" content="Log in or create a new account on Speakee - English AI Learning Platform." />
+        <title>Đăng nhập - Speakee</title>
+        <meta name="description" content="Đăng nhập hoặc tạo tài khoản mới trên Speakee - Nền tảng học tiếng Anh AI." />
       </Helmet>
 
       {/* Nền sáng */}

@@ -1,6 +1,14 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import FilterChips from '../components/FilterChips';
 import ScenarioCard from '../components/ScenarioCard';
+
+// Set page title
+const usePageTitle = () => {
+  useEffect(() => {
+    document.title = 'Trang chủ - Speakee';
+    return () => { document.title = 'Speakee'; };
+  }, []);
+};
 import { ArchiveBoxXMarkIcon } from '@heroicons/react/24/outline';
 import ScenarioModal from '@/components/ScenarioModal';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -11,6 +19,7 @@ import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 import { InfiniteScrollSentinel } from '@/components/InfiniteScrollSentinel';
 
 export default function HomePage() {
+  usePageTitle();
   const [activeCategory, setActiveCategory] = useState<string>('Tất cả');
   const [viewingScenario, setViewingScenario] = useState<Scenario | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
