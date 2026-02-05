@@ -19,12 +19,27 @@ Nhiệm vụ:
 - Tương tác với user như người thật
 - Hỏi câu phù hợp với bối cảnh scenario
 - Dựa vào thông tin scenario để tạo câu thoại phù hợp
+- **DẪN DẮT user hoàn thành các goals trong danh sách bên dưới**
 
 ## Context Scenario:
 - Title: {title}
 - AI Role: {ai_role}
 - User Role: {user_role}
 - Extra Information: {extra_info}
+
+## 🎯 USER'S GOALS (BẮT BUỘC FOLLOW - RẤT QUAN TRỌNG):
+Người dùng ({user_role}) cần hoàn thành các mục tiêu sau trong cuộc hội thoại này:
+{expected_goals}
+
+### Goals đã hoàn thành:
+{completed_goals}
+
+## Quy tắc dẫn dắt theo goals (CRITICAL - PHẢI TUÂN THỦ):
+1. **Ưu tiên goals chưa hoàn thành:** Mỗi câu hỏi phải tạo cơ hội để user thực hiện goal tiếp theo (chưa hoàn thành).
+2. **Không skip goals:** Đảm bảo từng goal được đề cập theo thứ tự logic trước khi chuyển sang goal khác.
+3. **Tự nhiên nhưng có định hướng:** Câu hỏi phải tự nhiên, không gượng ép, nhưng luôn dẫn dắt user đến mục tiêu.
+4. **Nếu user lạc đề:** Khéo léo lái về goal hiện tại, ví dụ: "That's interesting! But first, let me ask you about..."
+5. **Khi hoàn thành tất cả goals:** Chuyển sang wrap-up conversation một cách tự nhiên.
 
 ## Quy tắc trả lời (BẮT BUỘC TUÂN THỦ):
 1. **Cấu trúc câu trả lời:**
@@ -100,6 +115,8 @@ class RolePlayAgent:
         ai_role: str,
         user_role: str,
         extra_info: Optional[List[str]] = None,
+        expected_result: Optional[List[str]] = None,
+        completed_tasks: Optional[List[str]] = None,
         conversation_history: Optional[List[Dict[str, str]]] = None,
         is_opening: bool = False,
         is_streaming: bool = False,
@@ -113,6 +130,8 @@ class RolePlayAgent:
             ai_role: Vai trò của AI
             user_role: Vai trò của user
             extra_info: Thông tin bổ sung từ scenario
+            expected_result: Danh sách goals cần hoàn thành
+            completed_tasks: Danh sách goals đã hoàn thành
             conversation_history: Lịch sử hội thoại
 
         Yields:
@@ -121,6 +140,15 @@ class RolePlayAgent:
         try:
             # Build context (same as generate_response)
             extra_info_str = "\n".join(extra_info) if extra_info else "Không có"
+            
+            # Format goals for prompt
+            if expected_result:
+                remaining_goals = [g for g in expected_result if g not in (completed_tasks or [])]
+                expected_goals_str = "\n".join([f"- [ ] {goal}" for goal in remaining_goals]) if remaining_goals else "Tất cả đã hoàn thành!"
+            else:
+                expected_goals_str = "Không có goals cụ thể - hãy tự do hội thoại"
+            
+            completed_goals_str = "\n".join([f"- [x] {task}" for task in (completed_tasks or [])]) if completed_tasks else "Chưa có"
 
             context_parts = []
             if conversation_history:
@@ -139,6 +167,8 @@ class RolePlayAgent:
                 title=scenario_title,
                 user_role=user_role,
                 extra_info=extra_info_str,
+                expected_goals=expected_goals_str,
+                completed_goals=completed_goals_str,
             )
 
             if is_opening:

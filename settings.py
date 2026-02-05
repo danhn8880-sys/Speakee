@@ -9,14 +9,30 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__)))
 load_dotenv()
 
 
-origins = [
-    o.strip()
-    for o in os.getenv(
-        "BACKEND_CORS_ORIGINS",
-        "http://localhost:5173, http://localhost:3000, http://localhost:3002",
-    ).split(",")
-    if o.strip()
-]
+try:
+    # First try to parse as JSON list
+    origins_raw = os.getenv("BACKEND_CORS_ORIGINS", "")
+    if origins_raw.strip().startswith("["):
+        origins = json.loads(origins_raw)
+        if not isinstance(origins, list):
+            raise ValueError("BACKEND_CORS_ORIGINS must be a list")
+    else:
+        # Fallback to comma separated string
+        origins = [o.strip() for o in origins_raw.split(",") if o.strip()]
+        if not origins:
+            # Default value if empty
+            origins = [
+                "http://localhost:5173",
+                "http://localhost:3000",
+                "http://localhost:3002",
+            ]
+except Exception:
+    # Fallback to default if parsing fails
+    origins = [
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "http://localhost:3002",
+    ]
 
 
 def _read_vapid_key(filepath: str) -> str:
