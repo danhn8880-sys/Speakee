@@ -36,7 +36,7 @@ done
 SSH_CMD="$SSH_CMD $SSH_HOST"
 
 # Check if already forwarding
-if pgrep -f "ssh.*$SSH_HOST" > /dev/null 2>&1; then
+if pgrep -f "ssh -fN.*$SSH_HOST" > /dev/null 2>&1; then
     echo "✅ Port forwarding already active for $SSH_HOST"
     exit 0
 fi
