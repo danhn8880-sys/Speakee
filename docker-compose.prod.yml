@@ -9,31 +9,16 @@ services:
   # API Service - Production
   # =============================================
   api:
-    build:
-      context: .
-      dockerfile: docker/api/Dockerfile
+    extends:
+      file: docker-compose.common.yml
+      service: api-base
     image: speakee-api:latest
     container_name: speakee-api
     ports:
       - "${API_PORT:-5055}:8000"
-    env_file:
-      - .env
     environment:
       - ENVIRONMENT=production
-      # Connect to shared services
-      - POSTGRES_SERVER=postgres
-      - POSTGRES_PORT=5432
       - REDIS_URL=redis://redis:6379/0
-      - MINIO_ENDPOINT=minio:9000
-      - MINIO_SECURE=False
-      # Connect to shared Triton
-      - TRITON_SERVER_URL=triton-server:8001
-      - TRITON_GRPC_URL=triton-server:8001
-      - TRITON_HTTP_URL=triton-server:8000
-    volumes:
-      - ./logs:/app/logs
-    networks:
-      - speakee-shared-network
     depends_on:
       postgres:
         condition: service_healthy
@@ -41,46 +26,32 @@ services:
         condition: service_started
       minio:
         condition: service_started
-    restart: unless-stopped
 
   # =============================================
   # Worker Service - Production (Celery)
   # =============================================
   worker:
-    build:
-      context: .
-      dockerfile: docker/api/Dockerfile
+    extends:
+      file: docker-compose.common.yml
+      service: worker-base
     image: speakee-worker:latest
     container_name: speakee-worker
     command: /app/.venv/bin/celery -A module.worker.tasks worker --loglevel=info --concurrency=4
-    env_file:
-      - .env
     environment:
       - ENVIRONMENT=production
-      - POSTGRES_SERVER=postgres
-      - POSTGRES_PORT=5432
       - REDIS_URL=redis://redis:6379/0
-      - MINIO_ENDPOINT=minio:9000
-      - MINIO_SECURE=False
-      - NUMBA_CACHE_DIR=/tmp/numba_cache
-      - NUMBA_DISABLE_JIT=0
-      - TRITON_SERVER_URL=triton-server:8001
-      - TRITON_GRPC_URL=triton-server:8001
-      - TRITON_HTTP_URL=triton-server:8000
-    volumes:
-      - ./logs:/app/logs
-    networks:
-      - speakee-shared-network
     depends_on:
       - redis
       - postgres
       - minio
-    restart: unless-stopped
 
   # =============================================
   # Frontend Service - Production
   # =============================================
   frontend:
+    extends:
+      file: docker-compose.common.yml
+      service: frontend-base
     build:
       context: ./frontend
       dockerfile: ../docker/frontend/Dockerfile
@@ -94,26 +65,21 @@ services:
       - "${WEB_PORT:-3030}:80"
     environment:
       - API_BACKEND=api:8000
-    networks:
-      - speakee-shared-network
     depends_on:
       - api
-    restart: unless-stopped
 
   # =============================================
   # Redis - Production (isolated from dev)
   # =============================================
   redis:
-    image: redis:7-alpine
+    extends:
+      file: docker-compose.common.yml
+      service: redis-base
     container_name: speakee-redis
     ports:
       - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
-    command: redis-server --appendonly yes
-    networks:
-      - speakee-shared-network
-    restart: unless-stopped
 
 # =============================================
 # Networks - Use shared network from base compose
