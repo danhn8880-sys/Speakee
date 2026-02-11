@@ -209,50 +209,147 @@ migration-stamp:
 
 # === Docker Build ===
 docker-build-api:
-	@echo "Building API image with BuildKit cache..."
+	@echo "Building API image..."
 	docker compose build --progress=plain api
 
 docker-build-frontend:
 	@echo "Building frontend image..."
 	docker compose build --progress=plain frontend
 
-docker-build-all: docker-build-api docker-build-frontend
+docker-build-all:
+	@echo "Building all images..."
+	docker compose --profile all build --parallel
 	@echo "All images built!"
 
 docker-build: docker-build-all
 
-docker-build-dev:
-	docker compose -f docker-compose.dev.yml build --no-cache && docker compose -f docker-compose.dev.yml up -d
+# === Docker Compose - Multi-file Setup ===
+# Base: docker-compose.yml (shared: postgres, minio, triton)
+# Dev:  docker-compose.dev.yml
+# Prod: docker-compose.prod.yml
 
-docker-build-prod:
-	docker compose -f docker-compose.yml build --no-cache && docker compose -f docker-compose.yml up -d
+# Shared infrastructure only (postgres, minio, triton)
+up-shared:
+	@echo "Starting shared infrastructure services..."
+	docker compose -f docker-compose.yml up -d
+	@echo "Shared services started!"
+	@echo "  PostgreSQL: localhost:${POSTGRES_PORT:-5432}"
+	@echo "  MinIO Console: http://localhost:${MINIO_CONSOLE_PORT:-9011}"
+	@echo "  Triton HTTP: http://localhost:${TRITON_HTTP_PORT:-8003}"
 
-# === Docker Compose ===
-docker-up:
-	@echo "Starting all services with Docker Compose..."
-	docker compose up -d
-	@echo "Services started!"
-	@echo "Frontend: http://localhost:3030"
-	@echo "API: http://localhost:5055"
-	@echo "API Docs: http://localhost:5055/docs"
-	@echo ""
-	@echo "View logs: make docker-logs"
+# Development environment (shared + dev services)
+up-dev:
+	@echo "Starting DEV environment..."
+	docker compose -f docker-compose.yml up -d
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build frontend-dev api-dev worker-dev
+	@echo "DEV environment started!"
+	@echo "  Frontend: http://localhost:${WEB_DEV_PORT:-3031}"
+	@echo "  API: http://localhost:${API_DEV_PORT:-5056}"
+	@echo "  API Docs: http://localhost:${API_DEV_PORT:-5056}/docs"
 
-docker-down:
-	@echo "Stopping all Docker services..."
-	docker compose down
-	@echo "Services stopped!"
+# Production environment (shared + prod services)
+up-prod:
+	@echo "Starting PROD environment..."
+	docker compose -f docker-compose.yml up -d
+	docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+	@echo "PROD environment started!"
+	@echo "  Frontend: http://localhost:${WEB_PORT:-3030}"
+	@echo "  API: http://localhost:${API_PORT:-5055}"
+	@echo "  API Docs: http://localhost:${API_PORT:-5055}/docs"
 
-docker-restart: docker-down docker-up
-	@echo "Services restarted!"
+# All environments (shared + dev + prod)
+up-all:
+	@echo "Starting ALL environments (DEV + PROD)..."
+	docker compose -f docker-compose.yml up -d
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.prod.yml up -d
+	@echo "All environments started!"
+	@echo "  DEV Frontend: http://localhost:${WEB_DEV_PORT:-3031}"
+	@echo "  DEV API: http://localhost:${API_DEV_PORT:-5056}"
+	@echo "  PROD Frontend: http://localhost:${WEB_PORT:-3030}"
+	@echo "  PROD API: http://localhost:${API_PORT:-5055}"
 
-docker-logs:
-	@echo "Showing logs..."
-	docker compose logs -f
+# Stop services
+down-shared:
+	@echo "Stopping shared services..."
+	docker compose -f docker-compose.yml down
+	@echo "Shared services stopped!"
 
+down-dev:
+	@echo "Stopping DEV services..."
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml down --remove-orphans
+	@echo "DEV services stopped!"
+
+down-prod:
+	@echo "Stopping PROD services..."
+	docker compose -f docker-compose.yml -f docker-compose.prod.yml down --remove-orphans
+	@echo "PROD services stopped!"
+
+down-all:
+	@echo "Stopping ALL services..."
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.prod.yml down --remove-orphans
+	@echo "All services stopped!"
+
+# Restart services
+restart-dev: down-dev up-dev
+restart-prod: down-prod up-prod
+restart-all: down-all up-all
+
+# Logs
+logs-shared:
+	docker compose -f docker-compose.yml logs -f
+
+logs-dev:
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f
+
+logs-prod:
+	docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f
+
+logs-all:
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.prod.yml logs -f
+
+# Status
+ps-shared:
+	docker compose -f docker-compose.yml ps
+
+ps-dev:
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml ps
+
+ps-prod:
+	docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
+
+ps-all:
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.prod.yml ps
+
+# Build
+build-dev:
+	@echo "Building DEV images..."
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml build --parallel
+	@echo "DEV images built!"
+
+build-prod:
+	@echo "Building PROD images..."
+	docker compose -f docker-compose.yml -f docker-compose.prod.yml build --parallel
+	@echo "PROD images built!"
+
+build-all:
+	@echo "Building ALL images..."
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.prod.yml build --parallel
+	@echo "All images built!"
+
+# Aliases for backward compatibility
+docker-dev: up-dev
+docker-prod: up-prod
+docker-infra: up-shared
+docker-all: up-all
+docker-up: up-prod
+docker-down: down-all
+docker-down-dev: down-dev
+docker-restart: restart-prod
+docker-logs: logs-all
+docker-logs-dev: logs-dev
 docker-ps:
 	@echo "Docker containers status:"
-	docker compose ps
+	docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.prod.yml ps
 
 # === Docker Buildx (Multi-platform) ===
 docker-buildx-prepare:

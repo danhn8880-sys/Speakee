@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useEffect } from 'react';
 import grabImg from '@/assets/grab.jpg';
 type ActivityItem = {
   id: string;
@@ -117,6 +118,10 @@ const mockActivities: ActivityItem[] = [
   },
 ];
 export default function UserSessionHistory() {
+  useEffect(() => {
+    document.title = 'Lịch sử hoạt động - Speakee';
+    return () => { document.title = 'Speakee'; };
+  }, []);
 
   return (
     <div className="mt-12 mb-8">

@@ -1,0 +1,107 @@
+# ============================================
+# Deploy to Production Server
+# SSH via Cloudflare Access → Git Pull → Build → Run
+# ============================================
+name: Deploy Production
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  # =============================================
+  # Lint & Build Check
+  # =============================================
+  lint:
+    name: Lint Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - run: uv sync --no-dev
+      - run: uv run ruff check .
+
+  build-check:
+    name: Build Check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_PRODUCTION: true
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+
+  # =============================================
+  # Deploy to Production Server via Cloudflare Access
+  # =============================================
+  deploy:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [lint, build-check]
+    environment: production  # Requires manual approval if configured
+    steps:
+      - name: Install cloudflared
+        run: |
+          curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | sudo tee /usr/share/keyrings/cloudflare-archive-keyring.gpg >/dev/null
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-archive-keyring.gpg] https://pkg.cloudflare.com/cloudflared $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/cloudflared.list
+          sudo apt-get update
+          sudo apt-get install -y cloudflared
+
+      - name: Setup SSH Key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.PROD_SERVER_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          
+          # Configure SSH to use cloudflared as proxy
+          cat >> ~/.ssh/config << EOF
+          Host ${{ secrets.PROD_SERVER_HOST }}
+            User ${{ secrets.PROD_SERVER_USER }}
+            ProxyCommand cloudflared access ssh --hostname %h
+            StrictHostKeyChecking no
+            UserKnownHostsFile /dev/null
+          EOF
+
+      - name: Deploy via SSH
+        run: |
+          ssh ${{ secrets.PROD_SERVER_HOST }} << 'ENDSSH'
+            echo "=========================================="
+            echo "Deploying PRODUCTION environment..."
+            echo "=========================================="
+            
+            # Navigate to project directory
+            cd ${{ secrets.PROJECT_PATH }}
+            
+            # Checkout to main branch and pull latest code
+            git fetch origin
+            git checkout main
+            git pull origin main
+            
+            # Build images
+            echo "Building Docker images..."
+            docker compose --profile prod build
+            
+            # Run database migrations
+            echo "Running database migrations..."
+            docker compose --profile prod run --rm api alembic upgrade head || true
+            
+            # Restart services
+            echo "Restarting services..."
+            docker compose --profile prod up -d --force-recreate
+            
+            # Cleanup old images
+            docker image prune -f
+            
+            echo "=========================================="
+            echo "PRODUCTION Deployment completed at $(date)"
+            echo "=========================================="
+          ENDSSH

@@ -1,4 +1,12 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
+
+// Set page title
+const usePageTitle = () => {
+  useEffect(() => {
+    document.title = 'Kịch bản của tôi - Speakee';
+    return () => { document.title = 'Speakee'; };
+  }, []);
+};
 import { ArchiveBoxXMarkIcon } from '@heroicons/react/24/outline';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { scenarioApi } from '@/services/scenarioService';
@@ -11,6 +19,7 @@ import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 import { InfiniteScrollSentinel } from '@/components/InfiniteScrollSentinel';
 
 export default function MyScenariosPage() {
+  usePageTitle();
   const [viewingScenario, setViewingScenario] = useState<Scenario | null>(null);
 
   // Fetch user's scenarios with infinite query

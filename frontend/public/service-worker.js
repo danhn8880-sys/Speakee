@@ -1,3 +1,5 @@
+/* eslint-env serviceworker */
+/* eslint-disable no-unused-vars */
 // Service Worker for handling push notifications and caching
 
 // Import Workbox for precaching

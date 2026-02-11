@@ -1,116 +1,99 @@
-name: speakee-dev
+# ============================================
+# Speakee - Development Environment
+# Use with: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+# Or simply: make up-dev
+# ============================================
 
 services:
+  # =============================================
+  # API Service - Development
+  # =============================================
   api-dev:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: speakee-api-dev:latest
-    pull_policy: build
+    extends:
+      file: docker-compose.common.yml
+      service: api-base
+    image: speakee-api:dev
     container_name: speakee-api-dev
     ports:
-      - "5056:8000"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    env_file:
-      - .env
+      - "${API_DEV_PORT:-5056}:8000"
     environment:
       - ENVIRONMENT=development
-      # Connect to prod PostgreSQL via host port
-      - POSTGRES_SERVER=host.docker.internal
-      - POSTGRES_PORT=6010
-      # Dev Redis (own service)
       - REDIS_URL=redis://redis-dev:6379/0
-      # Connect to prod MinIO via host port
-      - MINIO_ENDPOINT=host.docker.internal:9010
-      - MINIO_SECURE=False
-      # Connect to prod Triton via host ports
-      - TRITON_SERVER_URL=host.docker.internal:8004
-      - TRITON_GRPC_URL=host.docker.internal:8004
-      - TRITON_HTTP_URL=host.docker.internal:8003
-    volumes:
-      - ./logs:/app/logs
-    networks:
-      - speakee-dev-network
     depends_on:
-      - redis-dev
-    restart: unless-stopped
+      postgres:
+        condition: service_healthy
+      redis-dev:
+        condition: service_started
+      minio:
+        condition: service_started
 
+  # =============================================
+  # Worker Service - Development (Celery)
+  # =============================================
   worker-dev:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: speakee-worker-dev:latest
-    pull_policy: build
+    extends:
+      file: docker-compose.common.yml
+      service: worker-base
+    image: speakee-worker:dev
     container_name: speakee-worker-dev
     command: /app/.venv/bin/celery -A module.worker.tasks worker --loglevel=info --concurrency=2
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    env_file:
-      - .env
     environment:
       - ENVIRONMENT=development
-      # Connect to prod PostgreSQL via host port
-      - POSTGRES_SERVER=host.docker.internal
-      - POSTGRES_PORT=6010
-      # Dev Redis (own service)
       - REDIS_URL=redis://redis-dev:6379/0
-      # Connect to prod MinIO via host port
-      - MINIO_ENDPOINT=host.docker.internal:9010
-      - MINIO_SECURE=False
-      - NUMBA_CACHE_DIR=/tmp/numba_cache
-      - NUMBA_DISABLE_JIT=0
-      # Connect to prod Triton via host ports
-      - TRITON_SERVER_URL=host.docker.internal:8004
-      - TRITON_GRPC_URL=host.docker.internal:8004
-      - TRITON_HTTP_URL=host.docker.internal:8003
-    volumes:
-      - ./logs:/app/logs
-    networks:
-      - speakee-dev-network
     depends_on:
       - redis-dev
-    restart: unless-stopped
-      
+      - postgres
+      - minio
+
+  # =============================================
+  # Frontend Service - Development
+  # =============================================
   frontend-dev:
+    extends:
+      file: docker-compose.common.yml
+      service: frontend-base
     build:
       context: ./frontend
-      dockerfile: Dockerfile.dev
+      dockerfile: ../docker/frontend/Dockerfile
       args:
-        - VITE_PRODUCTION=true
+        - VITE_PRODUCTION=false
         - VITE_BASE_URL_PRODUCTION=/api/v1
         - VITE_BASE_URL_DEV=/api/v1
         - VITE_WEBSOCKET_URL_PRODUCTION=/api/v1
         - VITE_WEBSOCKET_URL_DEV=/api/v1
-        - VITE_GOOGLE_CLIENT_ID=815505953356-9hsajaj2tvmi5l4irtta565k5u8fllgi.apps.googleusercontent.com
-    image: speakee-web-dev:latest
-    pull_policy: build
+        - VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID:-}
+        - API_BACKEND=api-dev:8000
+    image: speakee-web:dev
     container_name: speakee-web-dev
     ports:
-      - "3031:80"
-    # API_BACKEND is set in Dockerfile.dev (api-dev:8000)
-    # Can override here if needed: environment: - API_BACKEND=api-dev:8000
-    networks:
-      - speakee-dev-network
+      - "${WEB_DEV_PORT:-3031}:80"
+    environment:
+      - API_BACKEND=api-dev:8000
     depends_on:
       - api-dev
-    restart: unless-stopped
 
+  # =============================================
+  # Redis - Development (isolated from prod)
+  # =============================================
   redis-dev:
-    image: redis:7-alpine
+    extends:
+      file: docker-compose.common.yml
+      service: redis-base
     container_name: speakee-redis-dev
     ports:
-      - "6380:6379"
+      - "${REDIS_DEV_PORT:-6380}:6379"
     volumes:
-      - redis_data_dev:/data
-    command: redis-server --appendonly yes
-    networks:
-      - speakee-dev-network
-    restart: unless-stopped
+      - redis_dev_data:/data
 
+# =============================================
+# Networks - Use shared network from base compose
+# =============================================
 networks:
-  speakee-dev-network:
-    driver: bridge
+  speakee-shared-network:
+    external: true
 
+# =============================================
+# Volumes - Dev-specific volumes
+# =============================================
 volumes:
-  redis_data_dev:
+  redis_dev_data:
