@@ -22,8 +22,7 @@ from api.middleware import AdvancedLoggingMiddleware
 from api.middleware.auth_middleware import AuthMiddleware
 from module.database.minio_client import MinioClient
 from module.database.postgre.database import SessionLocal
-from module.database.redis_client import (close_redis, initialize_redis,
-                                          redis_client)
+from module.database.redis_client import close_redis, initialize_redis, redis_client
 from module.utils.log import Logger
 from settings import settings
 
@@ -78,7 +77,7 @@ app.add_middleware(AdvancedLoggingMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.BACKEND_CORS_ORIGINS,
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -151,7 +150,11 @@ async def health_check():
 
     # 4. Check Triton (optional - don't fail if Triton is down)
     try:
-        triton_url = os.getenv("TRITON_SERVER_URL", "localhost:8001")
+        triton_url = settings.TRITON_GRPC_URL
+        # If running locally without docker-compose (make api), localhost needs to resolve to actual port
+        if "localhost" in triton_url and ":" not in triton_url:
+            triton_url = f"{triton_url}:8001"
+
         triton_client = grpcclient.InferenceServerClient(url=triton_url, verbose=False)
         if triton_client.is_server_live():
             health_status["dependencies"]["triton"] = {"status": "healthy"}
@@ -198,11 +201,16 @@ async def health_check():
 
     # 6. Check BK LLM (optional - don't fail if LLM is down)
     try:
-        llm_url = os.getenv("BK_LLM_BASE_URL", "")
-        llm_api_key = os.getenv("BK_API_KEY", "")
+        llm_url = settings.BK_LLM_BASE_URL
+        llm_api_key = settings.BK_API_KEY
         headers = {"Authorization": f"Bearer {llm_api_key}"}
+
+        # Log to debug
+        # print(f"Checking LLM at: {llm_url}/models")
+
         async with httpx.AsyncClient(timeout=5.0) as client:
-            response = await client.get(f"{llm_url}/v1/models", headers=headers)
+            # llm_url already contains /v1, so we just append /models
+            response = await client.get(f"{llm_url}/models", headers=headers)
             if response.status_code == 200:
                 health_status["dependencies"]["bk_llm"] = {"status": "healthy"}
             else:
