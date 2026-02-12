@@ -328,7 +328,7 @@ export default function ScenarioPage() {
     };
 
     return (
-        <div className="flex flex-col w-full h-screen bg-white md:bg-gray-100">
+        <div className="flex flex-col w-full h-screen bg-white md:bg-gray-100 overflow-hidden">
             <ChatHeader
                 onGoBack={() => navigate("/")}
                 onFinish={handleFinishSession}
@@ -358,9 +358,9 @@ export default function ScenarioPage() {
             )}
 
             {/* BODY - Thêm pb để tạo không gian cho nút micro */}
-            <div className="flex flex-1  md:p-2 md:gap-2 md:pb-14">
+            <div className="flex flex-1 min-h-0 md:p-2 md:gap-2 md:pb-14">
                 {/* KHUNG TRÁI - CHAT */}
-                <div className="flex flex-col flex-1 bg-white md:rounded-2xl md:shadow-lg md:overflow-hidden md:relative">
+                <div className="flex flex-col flex-1 bg-white overflow-hidden md:rounded-2xl md:shadow-lg md:relative">
                     {/* Overlay "Bắt đầu" khi WebSocket connected và chưa bấm "Bắt đầu" */}
                     {isReadyToStart && !isConversationStarting && (
                         <div className="absolute inset-0 z-50 flex items-center justify-center bg-white/98 backdrop-blur-md overflow-y-auto">
