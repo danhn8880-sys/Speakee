@@ -72,6 +72,17 @@ def get_sessions_by_scenario_type_id(
     )
 
 
+def get_done_scenario_ids(user_id: int, scenario_ids: list[int]) -> set[int]:
+    """Lấy danh sách ID các kịch bản đã làm bởi user (đã có session)"""
+    if not scenario_ids:
+        return set()
+    results = db.session.query(Session.scenario_id).filter(
+        Session.user_id == user_id,
+        Session.scenario_id.in_(scenario_ids)
+    ).distinct().all()
+    return {r[0] for r in results}
+
+
 def get_session_by_sentence(id: int):
     return db.session.query(Session).filter(Session.id == id).one_or_none()
 

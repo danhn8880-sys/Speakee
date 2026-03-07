@@ -11,6 +11,7 @@ class ScenarioResponse(BaseModel):
     user_role: str
     extra_description: Optional[str] = None
     expected_result: Optional[List[str]] = []
+    is_done: int = 0
 
     class Config:
         from_attributes = True
