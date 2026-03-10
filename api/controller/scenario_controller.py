@@ -50,9 +50,9 @@ def get_user_scenarios(request: Request, offset: int = 1, limit: int = 10):
 
 @router.get("/bysystem", response_model=MessageResponse)
 def get_system_scenarios(
-    offset: int = 1, limit: int = 10, search: Optional[str] = None
+    request: Request, offset: int = 1, limit: int = 10, search: Optional[str] = None
 ):
-    return scenario_service.get_system_scenarios(offset, limit, search)
+    return scenario_service.get_system_scenarios(auth_id=request.state.auth_id, offset=offset, limit=limit, search=search)
 
 
 @router.get("/byall", response_model=MessageResponse)
@@ -72,9 +72,9 @@ def get_scenario(id: int, request: Request):
 
 @router.get("/bytype/{type_id}", response_model=MessageResponse)
 def get_scenarios_by_type(
-    type_id: int, offset: int = 1, limit: int = 10, search: Optional[str] = None
+    type_id: int, request: Request, offset: int = 1, limit: int = 10, search: Optional[str] = None
 ):
-    return scenario_service.get_scenarios_by_type(type_id, offset, limit, search)
+    return scenario_service.get_scenarios_by_type(type_id=type_id, auth_id=request.state.auth_id, offset=offset, limit=limit, search=search)
 
 
 @router.put("/{id}", response_model=MessageResponse)
