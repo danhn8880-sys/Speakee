@@ -13,7 +13,7 @@ from api.schema.scenario_schema import (
 )
 from module.database.minio_client import minio_client
 from module.database.postgre import Scenario
-from module.database.postgre.repository import scenario_repository, user_repository
+from module.database.postgre.repository import scenario_repository, user_repository, session_repository
 from module.domain.agent.new_agent import Agent
 
 
@@ -177,13 +177,18 @@ async def create_scenario(
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
 
-def _format_paginated_data(data: list, offset: int, limit: int):
+def _format_paginated_data(data: list, offset: int, limit: int, user_id: int):
     if not data:
-        return {"data": [], "has_more": False, "current_page": offset}
+        return {"items": [], "has_more": False, "current_page": offset}
 
-    scenarios = [
-        ScenarioResponse.model_validate(row, from_attributes=True) for row in data
-    ]
+    scenario_ids = [row.id for row in data]
+    done_ids = session_repository.get_done_scenario_ids(user_id, scenario_ids)
+
+    scenarios = []
+    for row in data:
+        s = ScenarioResponse.model_validate(row, from_attributes=True)
+        s.is_done = 1 if row.id in done_ids else 0
+        scenarios.append(s)
 
     # Nếu số lượng item bằng đúng limit, khả năng cao vẫn còn trang tiếp theo
     has_more = len(scenarios) == limit
@@ -209,7 +214,7 @@ def get_all_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
             return MessageResponse(
                 status_code=404, is_successful=False, data="Not found any scenarios"
             )
-        paginated_data = _format_paginated_data(data, offset, limit)
+        paginated_data = _format_paginated_data(data, offset, limit, user_id)
         data = paginated_data.get("items")
         metadata = {}
         metadata["has_more"] = paginated_data.get("has_more", False)
@@ -236,7 +241,7 @@ def get_user_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
             return MessageResponse(
                 status_code=404, is_successful=False, data="Not found any scenarios"
             )
-        paginated_data = _format_paginated_data(data, offset, limit)
+        paginated_data = _format_paginated_data(data, offset, limit, user_id)
         data = paginated_data.get("items")
         metadata = {}
         metadata["has_more"] = paginated_data.get("has_more", False)
@@ -250,9 +255,15 @@ def get_user_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
 
 
 def get_system_scenarios(
-    offset: int = 1, limit: int = 10, search: Optional[str] = None
+    auth_id: int, offset: int = 1, limit: int = 10, search: Optional[str] = None
 ):
     try:
+        user_id = user_repository.get_user_id_by_auth_id(auth_id)
+        if not user_id:
+            return MessageResponse(
+                status_code=404, is_successful=False, data="User not found"
+            )
+
         skip = (offset - 1) * limit
         data = scenario_repository.get_system_scenarios(skip, limit, search)
         if not data:
@@ -260,7 +271,7 @@ def get_system_scenarios(
                 status_code=404, is_successful=False, data="Not found any scenarios"
             )
 
-        paginated_data = _format_paginated_data(data, offset, limit)
+        paginated_data = _format_paginated_data(data, offset, limit, user_id)
         data = paginated_data.get("items")
         metadata = {}
         metadata["has_more"] = paginated_data.get("has_more", False)
@@ -274,16 +285,22 @@ def get_system_scenarios(
 
 
 def get_scenarios_by_type(
-    type_id: int, offset: int = 1, limit: int = 10, search: Optional[str] = None
+    type_id: int, auth_id: int, offset: int = 1, limit: int = 10, search: Optional[str] = None
 ):
     try:
+        user_id = user_repository.get_user_id_by_auth_id(auth_id)
+        if not user_id:
+            return MessageResponse(
+                status_code=404, is_successful=False, data="User not found"
+            )
+
         skip = (offset - 1) * limit
         data = scenario_repository.get_scenarios_by_type(type_id, skip, limit, search)
         if not data:
             return MessageResponse(
                 status_code=404, is_successful=False, data="Not found any scenarios"
             )
-        paginated_data = _format_paginated_data(data, offset, limit)
+        paginated_data = _format_paginated_data(data, offset, limit, user_id)
         data = paginated_data.get("items")
         metadata = {}
         metadata["has_more"] = paginated_data.get("has_more", False)
@@ -325,6 +342,8 @@ def get_scenario(id: int, auth_id: int):
             )
 
         scenario = ScenarioResponse.model_validate(data)
+        done_ids = session_repository.get_done_scenario_ids(user_id, [data.id])
+        scenario.is_done = 1 if data.id in done_ids else 0
         return MessageResponse(
             status_code=200, is_successful=True, data=scenario.model_dump()
         )

@@ -2,7 +2,7 @@ from fastapi_sqlalchemy import db
 from ..tables import Scenario, Session, ScenarioType
 import json
 from typing import Optional
-from sqlalchemy import desc
+from sqlalchemy import desc, or_
 
 
 def create_scenario(data: Scenario):
