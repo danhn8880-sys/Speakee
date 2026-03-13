@@ -8,14 +8,15 @@ import re
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
+from fastapi_sqlalchemy import db
+
+from module.database.postgre.repository import session_repository
 from module.database.postgre.tables import Scenario
-from module.domain.agent.multi_agent import MultiAgentOrchestrator, RolePlayAgent
-from module.domain.agent.task_completion_agent import TaskCompletionAgent
+from module.domain.agent.multi_agent import MultiAgentOrchestrator
 from module.domain.triton_client import triton_client
 from module.utils.log import Logger
 from module.worker.tasks import process_conversation_message
-from fastapi_sqlalchemy import db
-from module.database.postgre.repository import session_repository
+
 from .config import ConversationConfig
 
 
@@ -494,6 +495,7 @@ class ConversationHandler:
             return
         try:
             from fastapi_sqlalchemy import db
+
             from module.database.postgre.repository import session_repository
 
             # Need to create db context since we're outside request scope

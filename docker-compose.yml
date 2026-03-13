@@ -1,19 +1,12 @@
 # ============================================
-# Speakee - Shared Infrastructure Services
-# This file contains services shared between DEV and PROD
-# ============================================
-# Usage:
-#   make up-shared     # Start shared services only
-#   make up-dev        # Start shared + dev services
-#   make up-prod       # Start shared + prod services
-#   make up-all        # Start shared + dev + prod services
+# Speakee - Unified Infrastructure & Services
 # ============================================
 
 name: speakee
 
 services:
   # =============================================
-  # Database - Shared between DEV and PROD
+  # Database
   # =============================================
   postgres:
     image: postgres:16-alpine
@@ -28,7 +21,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
-      - speakee-shared-network
+      - speakee-network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -37,7 +30,7 @@ services:
       start_period: 5s
 
   # =============================================
-  # Object Storage - Shared between DEV and PROD
+  # Object Storage
   # =============================================
   minio:
     image: minio/minio:latest
@@ -53,7 +46,7 @@ services:
       - ./scripts/minio-entrypoint.sh:/usr/bin/minio-entrypoint.sh:ro
     entrypoint: ["/bin/sh", "/usr/bin/minio-entrypoint.sh"]
     networks:
-      - speakee-shared-network
+      - speakee-network
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
@@ -62,7 +55,7 @@ services:
       retries: 3
 
   # =============================================
-  # AI Inference Server - Shared between DEV and PROD
+  # AI Inference Server (Triton)
   # =============================================
   triton-server:
     build:
@@ -81,6 +74,7 @@ services:
       - ./ai/model_repository:/models
       - ~/.cache/huggingface:/app/.cache/huggingface
     restart: unless-stopped
+    shm_size: 8gb
     runtime: nvidia
     deploy:
       resources:
@@ -92,7 +86,6 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
-    shm_size: '512mb'
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8002/v2/health/ready"]
       interval: 30s
@@ -100,19 +93,128 @@ services:
       retries: 3
       start_period: 120s
     networks:
-      - speakee-shared-network
+      - speakee-network
+
+  # =============================================
+  # Redis
+  # =============================================
+  redis:
+    image: redis:7-alpine
+    container_name: speakee-redis
+    command: redis-server --appendonly yes
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - speakee-network
+    restart: unless-stopped
+
+  # =============================================
+  # API Service
+  # =============================================
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    image: speakee-api:latest
+    container_name: speakee-api
+    ports:
+      - "${API_PORT:-5055}:8000"
+    env_file:
+      - .env
+    environment:
+      - ENVIRONMENT=production
+      - POSTGRES_SERVER=postgres
+      - POSTGRES_PORT=5432
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_SECURE=False
+      - REDIS_URL=redis://redis:6379/0
+      - TRITON_SERVER_URL=triton-server:8001
+      - TRITON_GRPC_URL=triton-server:8001
+      - TRITON_HTTP_URL=triton-server:8000
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - speakee-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      minio:
+        condition: service_started
+    restart: unless-stopped
+
+  # =============================================
+  # Worker Service (Celery)
+  # =============================================
+  worker:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+    image: speakee-worker:latest
+    container_name: speakee-worker
+    command: /app/.venv/bin/celery -A module.worker.tasks worker --loglevel=info --concurrency=4
+    env_file:
+      - .env
+    environment:
+      - ENVIRONMENT=production
+      - POSTGRES_SERVER=postgres
+      - POSTGRES_PORT=5432
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_SECURE=False
+      - REDIS_URL=redis://redis:6379/0
+      - NUMBA_CACHE_DIR=/tmp/numba_cache
+      - NUMBA_DISABLE_JIT=0
+      - TRITON_SERVER_URL=triton-server:8001
+      - TRITON_GRPC_URL=triton-server:8001
+      - TRITON_HTTP_URL=triton-server:8000
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - speakee-network
+    depends_on:
+      - postgres
+      - redis
+      - minio
+    restart: unless-stopped
+
+  # =============================================
+  # Frontend Service
+  # =============================================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../docker/frontend/Dockerfile
+      args:
+        - VITE_PRODUCTION=true
+        - VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID:-}
+        - API_BACKEND=api:8000
+    image: speakee-web:latest
+    container_name: speakee-web
+    ports:
+      - "${WEB_PORT:-3030}:80"
+    environment:
+      - API_BACKEND=api:8000
+    networks:
+      - speakee-network
+    depends_on:
+      - api
+    restart: unless-stopped
 
 # =============================================
-# Networks - Shared network for all environments
+# Networks
 # =============================================
 networks:
-  speakee-shared-network:
+  speakee-network:
     driver: bridge
-    name: speakee-shared-network
+    name: speakee-network
 
 # =============================================
-# Volumes - Persistent data storage
+# Volumes
 # =============================================
 volumes:
   postgres_data:
   minio_data:
+  redis_data:

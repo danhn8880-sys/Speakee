@@ -70,29 +70,6 @@ class MultiAgentOrchestrator:
         try:
             Logger.info(f"[Orchestrator] Streaming process for: {user_message[:50]}...")
 
-            # # Step 1: Relevance Check (blocking)
-            # relevance_result = await self.relevance_agent.check(
-            #     user_message=user_message,
-            #     scenario_title=scenario_title,
-            #     ai_role=ai_role,
-            #     user_role=user_role,
-            #     conversation_history=conversation_history,
-            # )
-
-            # # Step 2: Nếu không relevant → yield và return ngay
-            # if not relevance_result.relevant:
-            #     Logger.info("[Orchestrator] Message not relevant, stopping pipeline")
-            #     yield {
-            #         "type": "not_relevant",
-            #         "data": {
-            #             "message": relevance_result.message
-            #             or "Câu trả lời không phù hợp với bối cảnh.",
-            #             "explanation": relevance_result.explanation,
-            #             "guidance": relevance_result.guidance,
-            #         },
-            #     }
-            #     return
-
             # Step 3: Role-play Agent - streaming
             full_response = ""
             async for token in self.roleplay_agent.stream_response(
