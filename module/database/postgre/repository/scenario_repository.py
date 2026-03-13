@@ -105,6 +105,51 @@ def delete_scenario(id: int):
         raise
 
 
+def get_done_scenarios(user_id: int, skip: int = 0, limit: int = 10, search: str = None):
+    """Get scenarios that the user has practiced (has at least one session)"""
+    query = (
+        db.session.query(Scenario)
+        .join(Session, Scenario.id == Session.scenario_id)
+        .filter(Session.user_id == user_id)
+    )
+
+    if search:
+        search_filter = or_(
+            Scenario.title.ilike(f"%{search}%"),
+            Scenario.ai_role.ilike(f"%{search}%"),
+            Scenario.user_role.ilike(f"%{search}%"),
+        )
+        query = query.filter(search_filter)
+
+    return query.distinct().order_by(desc(Scenario.id)).offset(skip).limit(limit).all()
+
+
+def get_not_practiced_scenarios(user_id: int, skip: int = 0, limit: int = 10, search: str = None):
+    """Get system scenarios that the user has NOT practiced (no sessions)"""
+    practiced_ids = (
+        db.session.query(Session.scenario_id)
+        .filter(Session.user_id == user_id)
+        .distinct()
+        .subquery()
+    )
+
+    query = (
+        db.session.query(Scenario)
+        .filter(Scenario.user_id == 1)
+        .filter(~Scenario.id.in_(practiced_ids))
+    )
+
+    if search:
+        search_filter = or_(
+            Scenario.title.ilike(f"%{search}%"),
+            Scenario.ai_role.ilike(f"%{search}%"),
+            Scenario.user_role.ilike(f"%{search}%"),
+        )
+        query = query.filter(search_filter)
+
+    return query.order_by(desc(Scenario.id)).offset(skip).limit(limit).all()
+
+
 def get_scenarios_by_type(
     type_id: int, skip: int = 0, limit: int = 10, search: str = None
 ):

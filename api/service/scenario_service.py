@@ -295,7 +295,12 @@ def get_scenarios_by_type(
             )
 
         skip = (offset - 1) * limit
-        data = scenario_repository.get_scenarios_by_type(type_id, skip, limit, search)
+        if type_id == 1:
+            data = scenario_repository.get_done_scenarios(user_id, skip, limit, search)
+        elif type_id == 2:
+            data = scenario_repository.get_not_practiced_scenarios(user_id, skip, limit, search)
+        else:
+            data = scenario_repository.get_scenarios_by_type(type_id, skip, limit, search)
         if not data:
             return MessageResponse(
                 status_code=404, is_successful=False, data="Not found any scenarios"
