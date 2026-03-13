@@ -69,7 +69,9 @@ app.add_middleware(
         f"{settings.API_PREFIX}/docs",
         f"{settings.API_PREFIX}/openapi.json",
         f"{settings.API_PREFIX}/health",
+        f"{settings.API_PREFIX}/admin*",
         "/health",
+        "/favicon.ico",
     },
 )
 app.add_middleware(DBSessionMiddleware, db_url=settings.DATABASE_URL)
