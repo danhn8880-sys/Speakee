@@ -76,7 +76,7 @@ docker-compose.local.yml
 *.h5
 *.pkl
 *.ckpt
-ai/model_repository/*/1/model*
+
 ai/tts/chatterbox/checkpoints/
 
 # ==========================================
