@@ -2,6 +2,7 @@
 Task Completion Agent - Xác định người dùng đã hoàn thành task nào trong scenario
 """
 
+import difflib
 from typing import Dict, List, Optional
 
 from pydantic import BaseModel
@@ -155,13 +156,37 @@ Ghi chú: Hãy thiên về việc công nhận hoàn thành khi có ý định r
                 user_prompt=user_prompt,
                 response_schema=TaskCompletionResponse,
             )
+            Logger.info(f"[TaskCompletionAgent] TaskCompletionAgent: {result}")
 
-            # Validate: chỉ giữ lại những task có trong expected_result và chưa complete
-            validated_tasks = [
-                task
-                for task in result.newly_completed_tasks
-                if task in expected_result and task not in (completed_tasks or [])
-            ]
+            # Validate: linh hoạt hơn với substring và ngưỡng fuzzy thấp hơn
+            validated_tasks = []
+            for task_name in result.newly_completed_tasks:
+                if not task_name:
+                    continue
+
+                matched_task = None
+                tn_lower = task_name.lower().strip()
+
+                # 1. Kiểm tra substring (phòng trường hợp AI bỏ qua phần dịch trong ngoặc)
+                for exp_task in expected_result:
+                    exp_lower = exp_task.lower().strip()
+                    if tn_lower in exp_lower or exp_lower in tn_lower:
+                        matched_task = exp_task
+                        break
+
+                # 2. Nếu không khớp substring, dùng fuzzy search với ngưỡng thấp hơn 0.6
+                if not matched_task:
+                    matches = difflib.get_close_matches(
+                        task_name, expected_result, n=1, cutoff=0.6
+                    )
+                    if matches:
+                        matched_task = matches[0]
+
+                if matched_task:
+                    # Đảm bảo task chưa được hoàn thành trước đó
+                    if matched_task not in (completed_tasks or []):
+                        if matched_task not in validated_tasks:
+                            validated_tasks.append(matched_task)
 
             if validated_tasks:
                 Logger.info(
