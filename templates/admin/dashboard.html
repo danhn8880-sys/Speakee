@@ -1,0 +1,235 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Dashboard - Speakee Admin{% endblock %}
+
+{% block header %}Overview Dashboard{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <p class="text-secondary small mb-1">Total Users</p>
+                    <h2 class="fw-bold mb-0">{{ pagination.total }}</h2>
+                </div>
+                <div class="rounded-circle bg-primary bg-opacity-10 p-3 text-primary">
+                    <i class="fa-solid fa-users fa-xl"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <p class="text-secondary small mb-1">Avg Session Score</p>
+                    {% set total_avg = 0 %}
+                    {% if users_data|length > 0 %}
+                        {% for u in users_data %}{% set total_avg = total_avg + u.average_score %}{% endfor %}
+                        <h2 class="fw-bold mb-0">{{ (total_avg / users_data|length)|round(1) }}</h2>
+                    {% else %}
+                        <h2 class="fw-bold mb-0">0</h2>
+                    {% endif %}
+                </div>
+                <div class="rounded-circle bg-success bg-opacity-10 p-3 text-success">
+                    <i class="fa-solid fa-star fa-xl"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <p class="text-secondary small mb-1">Total Scenarios Used</p>
+                    {% set total_scenarios = 0 %}
+                    {% for u in users_data %}{% set total_scenarios = total_scenarios + u.scenario_count %}{% endfor %}
+                    <h2 class="fw-bold mb-0">{{ total_scenarios }}</h2>
+                </div>
+                <div class="rounded-circle bg-warning bg-opacity-10 p-3 text-warning">
+                    <i class="fa-solid fa-play fa-xl"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <p class="text-secondary small mb-1">Active (Last 30d)</p>
+                    {% set active_count = 0 %}
+                    {% for u in users_data %}{% if u.active_days_30_days > 0 %}{% set active_count = active_count + 1 %}{% endif %}{% endfor %}
+                    <h2 class="fw-bold mb-0">{{ active_count }}</h2>
+                </div>
+                <div class="rounded-circle bg-info bg-opacity-10 p-3 text-info">
+                    <i class="fa-solid fa-chart-line fa-xl"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white py-3">
+        <h5 class="mb-0 fw-bold">User Activity & Statistics</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="ps-4">User</th>
+                        <th>Created At</th>
+                        <th>Usage Time</th>
+                        <th>Scenarios</th>
+                        <th>Avg Score</th>
+                        <th>Active (30d)</th>
+                        <th>Progress</th>
+                        <th class="pe-4 text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users_data %}
+                    <tr>
+                        <td class="ps-4">
+                            <div class="d-flex align-items-center">
+                                <div class="rounded-circle bg-secondary bg-opacity-10 p-2 me-3">
+                                    <i class="fa-solid fa-user text-secondary"></i>
+                                </div>
+                                <div>
+                                    <div class="fw-semibold">{{ user.fullname }}</div>
+                                    <div class="text-secondary small">{{ user.email }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>{{ user.created_at.strftime('%Y-%m-%d') }}</td>
+                        <td>{{ user.total_duration_minutes }} min</td>
+                        <td><span class="badge bg-light text-dark border">{{ user.scenario_count }}</span></td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="progress flex-grow-1" style="height: 6px; width: 60px;">
+                                    <div class="progress-bar bg-primary" style="width: {{ (user.average_score / 10 * 100)|round }}%"></div>
+                                </div>
+                                <span class="small fw-bold">{{ user.average_score }}/10</span>
+                            </div>
+                        </td>
+                        <td>{{ user.active_days_30_days }} days</td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1" style="max-width: 150px;">
+                                {% for day in user.active_days_list[:7] %}
+                                    <span class="badge bg-success-light" style="font-size: 0.7rem;">{{ day.strftime('%d/%m') }}</span>
+                                {% endfor %}
+                                {% if user.active_days_list|length > 7 %}
+                                    <span class="text-secondary small">...</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td class="pe-4 text-end">
+                            <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#userModal{{ user.user_id }}">
+                                <i class="fa-solid fa-eye"></i> Details
+                            </button>
+                        </td>
+                    </tr>
+
+                    <!-- User Detail Modal -->
+                    <div class="modal fade" id="userModal{{ user.user_id }}" tabindex="-1">
+                        <div class="modal-dialog">
+                            <div class="modal-content border-0 shadow">
+                                <div class="modal-header border-0 pb-0">
+                                    <h5 class="modal-title fw-bold">User Information</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="mb-4 text-center">
+                                        <div class="rounded-circle bg-primary bg-opacity-10 d-inline-flex p-4 mb-3">
+                                            <i class="fa-solid fa-user fa-3x text-primary"></i>
+                                        </div>
+                                        <h4 class="fw-bold mb-1">{{ user.fullname }}</h4>
+                                        <p class="text-secondary">{{ user.email }}</p>
+                                    </div>
+                                    
+                                    <h6 class="fw-bold mb-3">Survey Results</h6>
+                                    <div class="bg-light p-3 rounded-3 mb-4">
+                                        <div class="row g-3">
+                                            <div class="col-6">
+                                                <small class="text-secondary d-block">Job</small>
+                                                <span>{{ user.survey_info.job or 'N/A' }}</span>
+                                            </div>
+                                            <div class="col-6">
+                                                <small class="text-secondary d-block">Age</small>
+                                                <span>{{ user.survey_info.age or 'N/A' }}</span>
+                                            </div>
+                                            <div class="col-6">
+                                                <small class="text-secondary d-block">English Level</small>
+                                                <span>{{ user.survey_info.level or 'N/A' }}</span>
+                                            </div>
+                                            <div class="col-12">
+                                                <small class="text-secondary d-block">Learning Goal</small>
+                                                <p class="mb-0 small">{{ user.survey_info.goal if user.survey_info.goal else 'N/A' }}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <h6 class="fw-bold mb-3">Recent Activity (Last 30 Days)</h6>
+                                    {% if user.active_days_list %}
+                                    <div class="list-group list-group-flush small">
+                                        {% for day in user.active_days_list %}
+                                        <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                            <span>Session at {{ day.strftime('%Y-%m-%d') }}</span>
+                                            <span class="badge bg-success-light">Active</span>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                    {% else %}
+                                    <p class="text-secondary small italic">No activity recorded in the last 30 days.</p>
+                                    {% endif %}
+                                </div>
+                                <div class="modal-footer border-0">
+                                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Close</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% if not users_data %}
+                    <tr>
+                        <td colspan="8" class="text-center py-5">
+                            <p class="text-secondary mb-0">No users found.</p>
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer bg-white py-3 border-0">
+        <div class="d-flex justify-content-between align-items-center">
+            <div class="text-secondary small">
+                Showing {{ users_data|length }} of {{ pagination.total }} users
+            </div>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
+                        <a class="page-link" href="?page={{ pagination.prev_page }}&limit={{ pagination.limit }}">Previous</a>
+                    </li>
+                    
+                    {% for p in range(1, pagination.total_pages + 1) %}
+                        {% if p == pagination.page %}
+                            <li class="page-item active"><a class="page-link" href="#">{{ p }}</a></li>
+                        {% elif p <= 3 or p > pagination.total_pages - 3 or (p >= pagination.page - 1 and p <= pagination.page + 1) %}
+                            <li class="page-item"><a class="page-link" href="?page={{ p }}&limit={{ pagination.limit }}">{{ p }}</a></li>
+                        {% elif p == 4 or p == pagination.total_pages - 3 %}
+                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                        {% endif %}
+                    {% endfor %}
+                    
+                    <li class="page-item {{ 'disabled' if not pagination.has_next }}">
+                        <a class="page-link" href="?page={{ pagination.next_page }}&limit={{ pagination.limit }}">Next</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</div>
+{% endblock %}

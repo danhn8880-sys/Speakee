@@ -1,0 +1,103 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Latest Sessions - Speakee Admin{% endblock %}
+
+{% block header %}Latest Sessions{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-bold">Session Records</h5>
+        <span class="badge bg-primary rounded-pill">{{ pagination.total }} Total</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="ps-4">ID</th>
+                        <th>User</th>
+                        <th>Scenario</th>
+                        <th>Duration</th>
+                        <th>Tasks</th>
+                        <th>Started At</th>
+                        <th>Created At</th>
+                        <th class="pe-4 text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for session in sessions %}
+                    <tr>
+                        <td class="ps-4 text-secondary small">#{{ session.id }}</td>
+                        <td class="fw-semibold">
+                            <a href="/api/v1/admin/users" class="text-decoration-none text-dark">{{ session.user_name }}</a>
+                        </td>
+                        <td>
+                            <div class="badge bg-indigo-light text-indigo border border-indigo border-opacity-10">{{ session.scenario_title }}</div>
+                        </td>
+                        <td>
+                            <span class="badge {{ 'bg-success' if session.duration_minutes > 5 else 'bg-secondary' }} bg-opacity-10 {{ 'text-success' if session.duration_minutes > 5 else 'text-secondary' }}">
+                                {{ session.duration_minutes }} min
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge bg-primary bg-opacity-10 text-primary">{{ session.tasks_count }} tasks</span>
+                        </td>
+                        <td>{{ session.start_time.strftime('%Y-%m-%d %H:%M') if session.start_time else '-' }}</td>
+                        <td>{{ session.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td class="pe-4 text-end">
+                            <a href="/api/v1/admin/sessions/{{ session.id }}" class="btn btn-sm btn-outline-primary py-0 px-2 fw-semibold">
+                                <i class="fa-solid fa-eye small me-1"></i>View
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% if not sessions %}
+                    <tr>
+                        <td colspan="7" class="text-center py-5">
+                            <p class="text-secondary mb-0">No session records found.</p>
+                        </td>
+                    </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer bg-white py-3 border-0">
+        <div class="d-flex justify-content-between align-items-center">
+            <div class="text-secondary small">
+                Showing {{ sessions|length }} of {{ pagination.total }} sessions
+            </div>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
+                        <a class="page-link" href="?page={{ pagination.prev_page }}&limit={{ pagination.limit }}">Previous</a>
+                    </li>
+                    
+                    {% for p in range(1, pagination.total_pages + 1) %}
+                        {% if p == pagination.page %}
+                            <li class="page-item active"><a class="page-link" href="#">{{ p }}</a></li>
+                        {% elif p <= 3 or p > pagination.total_pages - 3 or (p >= pagination.page - 1 and p <= pagination.page + 1) %}
+                            <li class="page-item"><a class="page-link" href="?page={{ p }}&limit={{ pagination.limit }}">{{ p }}</a></li>
+                        {% elif p == 4 or p == pagination.total_pages - 3 %}
+                            <li class="page-item disabled"><span class="page-link">...</span></li>
+                        {% endif %}
+                    {% endfor %}
+                    
+                    <li class="page-item {{ 'disabled' if not pagination.has_next }}">
+                        <a class="page-link" href="?page={{ pagination.next_page }}&limit={{ pagination.limit }}">Next</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .bg-indigo-light { background-color: #e0e7ff; color: #4338ca; }
+    .text-indigo { color: #4338ca; }
+    .border-indigo { border-color: #4338ca; }
+</style>
+{% endblock %}

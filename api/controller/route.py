@@ -8,6 +8,7 @@ from api.controller import (
     conversation_controller,
     notification_controller,
     tracking_controller,
+    admin_controller,
 )
 
 app_router = APIRouter()
@@ -20,3 +21,4 @@ app_router.include_router(sentence_controller.router, prefix="/sentence")
 app_router.include_router(conversation_controller.router, prefix="/conversation")
 app_router.include_router(notification_controller.router, prefix="/notifications")
 app_router.include_router(tracking_controller.router, prefix="/tracking")
+app_router.include_router(admin_controller.router, prefix="/admin")

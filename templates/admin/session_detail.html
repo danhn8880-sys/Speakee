@@ -1,0 +1,206 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Session #{{ session.id }} Details - Speakee Admin{% endblock %}
+
+{% block header %}
+<div class="d-flex align-items-center">
+    <a href="/api/v1/admin/sessions" class="btn btn-outline-secondary btn-sm me-3">
+        <i class="fa-solid fa-arrow-left"></i> Back
+    </a>
+    <h4 class="mb-0">Session #{{ session.id }}</h4>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Session Metadata -->
+    <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-circle-info me-2 text-primary"></i>Session Info</h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="text-secondary small d-block">User</label>
+                    <div class="fw-semibold">{{ session.user.fullname }}</div>
+                    <div class="text-secondary small">{{ session.user.email }}</div>
+                </div>
+                <div class="mb-3">
+                    <label class="text-secondary small d-block">Scenario</label>
+                    <span class="badge bg-indigo-light text-indigo">{{ session.scenario.title }}</span>
+                </div>
+                <div class="mb-3">
+                    <label class="text-secondary small d-block">Started At</label>
+                    <div>{{ session.start_time.strftime('%Y-%m-%d %H:%M:%S') if session.start_time else 'N/A' }}</div>
+                </div>
+                <div class="mb-3">
+                    <label class="text-secondary small d-block">Duration</label>
+                    <div class="badge bg-success bg-opacity-10 text-success">{{ session.duration_minutes }} minutes</div>
+                </div>
+                <div class="mb-0">
+                    <label class="text-secondary small d-block">Completed Tasks</label>
+                    {% if session.completed_tasks %}
+                        <ul class="list-unstyled mb-0 mt-1">
+                            {% for task in session.completed_tasks %}
+                                <li class="small mb-1"><i class="fa-solid fa-check text-success me-2"></i>{{ task }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <div class="text-secondary small">No tasks completed</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scenario Logic -->
+    <div class="col-md-8">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-robot me-2 text-primary"></i>Scenario Details</h6>
+            </div>
+            <div class="card-body">
+                <div class="row row-cols-1 row-cols-md-2 g-3">
+                    <div class="col">
+                        <label class="text-secondary small d-block">AI Role</label>
+                        <div class="p-2 bg-light rounded small mt-1">{{ session.scenario.ai_role }}</div>
+                    </div>
+                    <div class="col">
+                        <label class="text-secondary small d-block">User Role</label>
+                        <div class="p-2 bg-light rounded small mt-1">{{ session.scenario.user_role }}</div>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <label class="text-secondary small d-block">Scenario Context</label>
+                    <div class="p-3 bg-light rounded small mt-1 border-start border-4 border-primary">
+                        {{ session.scenario.description }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Conversation History -->
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold"><i class="fa-solid fa-comments me-2 text-primary"></i>Conversation History</h6>
+                <span class="badge bg-primary">{{ session.sentences|length }} Exchanges</span>
+            </div>
+            <div class="card-body p-4 bg-light bg-opacity-50">
+                {% for sent in session.sentences %}
+                <div class="exchange-item mb-5 last-child-mb-0">
+                    <div class="row g-4">
+                        <!-- AI & User Messages -->
+                        <div class="col-lg-7">
+                            <div class="chat-bubble ai mb-3">
+                                <div class="small fw-bold text-primary mb-1">AI</div>
+                                <div class="content">
+                                    {% if sent.ai_content is iterable and sent.ai_content is not string %}
+                                        {% for msg in sent.ai_content %}
+                                            <p class="mb-1">{{ msg.content if msg is mapping else msg }}</p>
+                                        {% endfor %}
+                                    {% else %}
+                                        {{ sent.ai_content }}
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="chat-bubble user">
+                                <div class="small fw-bold text-success mb-1">User</div>
+                                <div class="content">
+                                    {{ sent.user_content.content if sent.user_content is mapping else sent.user_content }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Feedback Cards -->
+                        <div class="col-lg-5">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center border-bottom-0">
+                                    <span class="small fw-bold text-secondary">FEEDBACK</span>
+                                    <span class="badge bg-warning text-dark">Score: {{ sent.avg_score }}/10.0</span>
+                                </div>
+                                <div class="card-body pt-0 pb-3">
+                                    <div class="row g-2">
+                                        {% for type, fb in sent.feedbacks.items() %}
+                                            {% if fb %}
+                                            <div class="col-12">
+                                                <div class="p-2 rounded bg-light border-start border-3 border-{{ 'success' if fb.score >= 8 else 'warning' if fb.score >= 6 else 'danger' }}">
+                                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                                        <strong class="small text-uppercase">{{ type }}</strong>
+                                                        <span class="small fw-bold">{{ fb.score }}/10.0</span>
+                                                    </div>
+                                                    <p class="small text-secondary mb-1"><em>"{{ fb.text }}"</em></p>
+                                                    {% if fb.suggestion %}
+                                                        <div class="small text-primary"><i class="fa-solid fa-lightbulb me-1"></i>{{ fb.suggestion }}</div>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% if not loop.last %}<hr class="my-4 opacity-10">{% endif %}
+                {% endfor %}
+
+                {% if not session.sentences %}
+                <div class="text-center py-5">
+                    <i class="fa-solid fa-ghost fa-3x text-secondary opacity-25 mb-3"></i>
+                    <p class="text-secondary">No messages yet in this session.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .bg-indigo-light { background-color: #e0e7ff; color: #4338ca; }
+    .text-indigo { color: #4338ca; }
+    
+    .chat-bubble {
+        padding: 1rem;
+        border-radius: 12px;
+        position: relative;
+        max-width: 90%;
+    }
+    .chat-bubble.ai {
+        background-color: white;
+        border-bottom-left-radius: 2px;
+        box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+    }
+    .chat-bubble.user {
+        background-color: #e8f5e9;
+        border-bottom-left-radius: 12px;
+        border-bottom-right-radius: 2px;
+        margin-left: auto;
+        box-shadow: 0 4px 6px -1px rgba(0,0,0,0.02);
+    }
+    .chat-bubble::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        width: 0;
+        height: 0;
+        border: 10px solid transparent;
+    }
+    .chat-bubble.ai::after {
+        left: -10px;
+        border-right-color: white;
+        border-bottom-color: white;
+    }
+    .chat-bubble.user::after {
+        right: -10px;
+        border-left-color: #e8f5e9;
+        border-bottom-color: #e8f5e9;
+    }
+    
+    .last-child-mb-0:last-child { margin-bottom: 0 !important; }
+</style>
+{% endblock %}

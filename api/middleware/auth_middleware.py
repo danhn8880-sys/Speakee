@@ -1,5 +1,5 @@
 from typing import Iterable
-from fastapi import HTTPException, Request
+from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response, JSONResponse
 from module.utils import jwttoken
@@ -16,7 +16,19 @@ class AuthMiddleware(BaseHTTPMiddleware):
         self, request: Request, call_next: RequestResponseEndpoint
     ) -> Response:
         path = request.url.path
-        if path in self.exempt_paths:
+        
+        # Check for exact matches or prefix matches (ending in *)
+        is_exempt = False
+        for exempt in self.exempt_paths:
+            if exempt.endswith("*"):
+                if path.startswith(exempt[:-1]):
+                    is_exempt = True
+                    break
+            elif path == exempt:
+                is_exempt = True
+                break
+        
+        if is_exempt:
             return await call_next(request)
 
         # Cho phép preflight CORS đi qua
