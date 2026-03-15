@@ -105,7 +105,9 @@ def delete_scenario(id: int):
         raise
 
 
-def get_done_scenarios(user_id: int, skip: int = 0, limit: int = 10, search: str = None):
+def get_done_scenarios(
+    user_id: int, skip: int = 0, limit: int = 10, search: str = None
+):
     """Get scenarios that the user has practiced (has at least one session)"""
     query = (
         db.session.query(Scenario)
@@ -125,7 +127,9 @@ def get_done_scenarios(user_id: int, skip: int = 0, limit: int = 10, search: str
     return query.distinct().order_by(desc(Scenario.id)).offset(skip).limit(limit).all()
 
 
-def get_not_practiced_scenarios(user_id: int, skip: int = 0, limit: int = 10, search: str = None):
+def get_not_practiced_scenarios(
+    user_id: int, skip: int = 0, limit: int = 10, search: str = None
+):
     """Get system scenarios that the user has NOT practiced (no sessions)"""
     practiced_ids = (
         db.session.query(Session.scenario_id)
@@ -154,7 +158,9 @@ def get_not_practiced_scenarios(user_id: int, skip: int = 0, limit: int = 10, se
 def get_scenarios_by_type(
     type_id: int, skip: int = 0, limit: int = 10, search: str = None
 ):
-    query = db.session.query(Scenario).filter((Scenario.type_id == type_id) & (Scenario.user_id == 1))
+    query = db.session.query(Scenario).filter(
+        (Scenario.type_id == type_id) & (Scenario.user_id == 1)
+    )
 
     if search:
         search_filter = or_(

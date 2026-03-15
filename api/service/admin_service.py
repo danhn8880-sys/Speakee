@@ -1,13 +1,12 @@
-from typing import Optional
 from datetime import datetime, timedelta
-from typing import List, Dict, Any
-from sqlalchemy import desc
+from typing import Any, Dict, List, Optional
+
 from fastapi_sqlalchemy import db
-from module.database.postgre.tables import User, Session
 from loguru import logger
-
-
+from sqlalchemy import desc
 from sqlalchemy.orm import joinedload, subqueryload
+
+from module.database.postgre.tables import Session, User
 
 
 def get_admin_dashboard_data(skip: int = 0, limit: int = 20) -> Dict[str, Any]:
@@ -54,9 +53,10 @@ def _calculate_user_stats(user: User) -> Dict[str, Any]:
     # Use already loaded sessions (eagerly loaded in parent)
     sessions = user.sessions
 
-    # Track active days in the last month
+    # Track ALL active days (no time restriction)
     last_30_days = datetime.now() - timedelta(days=30)
-    unique_active_days = set()
+    all_active_days = set()  # All days with a session ever
+    active_days_last_30 = set()  # Days with a session in the last 30 days
 
     for session in sessions:
         # 2. Thời gian sử dụng
@@ -68,9 +68,11 @@ def _calculate_user_stats(user: User) -> Dict[str, Any]:
         if session.scenario_id:
             unique_scenarios.add(session.scenario_id)
 
-        # Tracking progress
-        if session.start_time and session.start_time >= last_30_days:
-            unique_active_days.add(session.start_time.date())
+        # Tracking progress — collect ALL days (no 30-day filter)
+        if session.start_time:
+            all_active_days.add(session.start_time.date())
+            if session.start_time >= last_30_days:
+                active_days_last_30.add(session.start_time.date())
 
         # 4. Overall feedbacks và điểm
         for sentence in session.sentences:
@@ -107,8 +109,10 @@ def _calculate_user_stats(user: User) -> Dict[str, Any]:
         "total_duration_minutes": round(total_duration_minutes, 1),
         "scenario_count": len(unique_scenarios),
         "average_score": round(total_score / score_count, 1) if score_count > 0 else 0,
-        "active_days_30_days": len(unique_active_days),
-        "active_days_list": sorted(list(unique_active_days), reverse=True),
+        # active_days_30_days: kept for "Active (Last 30d)" summary card in dashboard
+        "active_days_30_days": len(active_days_last_30),
+        # active_days_list: ALL days (ever) the user had a session — no time restriction
+        "active_days_list": sorted(list(all_active_days), reverse=True),
         "survey_info": {
             "job": user.job,
             "age": user.age,
@@ -121,11 +125,18 @@ def _calculate_user_stats(user: User) -> Dict[str, Any]:
 def _get_score(feedback: Any) -> float:
     if not feedback:
         return 0.0
+    
+    score = 0.0
     if isinstance(feedback, dict):
-        return float(feedback.get("score", 0.0))
-    if hasattr(feedback, "score"):
-        return float(feedback.score)
-    return 0.0
+        score = float(feedback.get("score", 0.0))
+    elif hasattr(feedback, "score"):
+        score = float(feedback.score)
+    
+    # Normalize: if score is > 10 (e.g. 100), scale it down to 10
+    if score > 10:
+        score = score / 10
+        
+    return score
 
 
 def get_detailed_users_list(skip: int = 0, limit: int = 20) -> Dict[str, Any]:
@@ -295,12 +306,7 @@ def _format_session_feedback(fb: Any, fb_type: str) -> Optional[Dict[str, Any]]:
             return fb.get(key, default)
         return getattr(fb, key, default)
 
-    score = float(get_val("score", 0.0))
-    
-    # Vocabulary score is 0-10, Development is 0-100?
-    # User says it's scale 10.
-    if fb_type == "development" and score > 10:
-        score = score / 10 # Normalize 100 to 10 if it's actually 100
+    score = _get_score(fb)
     
     if fb_type == "pronunciation":
         text = get_val("message", "")
@@ -355,7 +361,6 @@ def _calculate_avg_sent_score(sentence: Any) -> float:
     # Development
     if sentence.development_feedback:
         dev_score = _get_score(sentence.development_feedback)
-        if dev_score > 10: dev_score /= 10
         scores.append(dev_score)
         
     return round(sum(scores) / len(scores), 1) if scores else 0.0
