@@ -210,10 +210,6 @@ def get_all_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
 
         skip = (offset - 1) * limit
         data = scenario_repository.get_all_scenarios(user_id, skip, limit)
-        if not data:
-            return MessageResponse(
-                status_code=404, is_successful=False, data="Not found any scenarios"
-            )
         paginated_data = _format_paginated_data(data, offset, limit, user_id)
         data = paginated_data.get("items")
         metadata = {}
@@ -237,10 +233,6 @@ def get_user_scenarios(auth_id: int, offset: int = 1, limit: int = 10):
 
         skip = (offset - 1) * limit
         data = scenario_repository.get_user_scenarios(user_id, skip, limit)
-        if not data:
-            return MessageResponse(
-                status_code=404, is_successful=False, data="Not found any scenarios"
-            )
         paginated_data = _format_paginated_data(data, offset, limit, user_id)
         data = paginated_data.get("items")
         metadata = {}
@@ -266,11 +258,6 @@ def get_system_scenarios(
 
         skip = (offset - 1) * limit
         data = scenario_repository.get_system_scenarios(skip, limit, search)
-        if not data:
-            return MessageResponse(
-                status_code=404, is_successful=False, data="Not found any scenarios"
-            )
-
         paginated_data = _format_paginated_data(data, offset, limit, user_id)
         data = paginated_data.get("items")
         metadata = {}
@@ -297,10 +284,6 @@ def get_done_scenarios(
 
         skip = (offset - 1) * limit
         data = scenario_repository.get_done_scenarios(user_id, skip, limit, search)
-        if not data:
-            return MessageResponse(
-                status_code=404, is_successful=False, data="Not found any scenarios"
-            )
         paginated_data = _format_paginated_data(data, offset, limit, user_id)
         metadata = {
             "has_more": paginated_data.get("has_more", False),
@@ -326,10 +309,6 @@ def get_notdone_scenarios(
 
         skip = (offset - 1) * limit
         data = scenario_repository.get_not_practiced_scenarios(user_id, skip, limit, search)
-        if not data:
-            return MessageResponse(
-                status_code=404, is_successful=False, data="Not found any scenarios"
-            )
         paginated_data = _format_paginated_data(data, offset, limit, user_id)
         metadata = {
             "has_more": paginated_data.get("has_more", False),
@@ -354,10 +333,6 @@ def get_scenarios_by_type(
 
         skip = (offset - 1) * limit
         data = scenario_repository.get_scenarios_by_type(type_id, skip, limit, search)
-        if not data:
-            return MessageResponse(
-                status_code=404, is_successful=False, data="Not found any scenarios"
-            )
         paginated_data = _format_paginated_data(data, offset, limit, user_id)
         metadata = {
             "has_more": paginated_data.get("has_more", False),
