@@ -34,6 +34,14 @@ const ScenarioCard: React.FC<ScenarioCardProps> = ({
             alt={scenario.title} 
             className="object-cover w-full h-full transition-all duration-700 group-hover:scale-110 group-hover:rotate-2" 
           />
+          {/* Badge "Đã làm" */}
+          {scenario.is_done === 1 && (
+            <div className="absolute z-20 top-2 left-2">
+              <div className="bg-emerald-500 text-white px-2 py-0.5 rounded-full shadow-md flex items-center gap-1">
+                <span className="text-[9px] md:text-[10px] font-bold">✓ Đã làm</span>
+              </div>
+            </div>
+          )}
           <div className="absolute z-20 top-2 right-2">
             <div className="bg-white/95 backdrop-blur-sm px-2 py-0.5 rounded-full shadow-md flex items-center gap-1 
                           transform transition-all duration-500">

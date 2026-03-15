@@ -1,16 +1,17 @@
 import React from 'react'; 
+
 interface FilterChipsProps {
   onSelectCategory: (category: string) => void;
   activeCategory: string;
   categories: string[];
   isModalOpen: boolean;
+  specialTabs?: string[];
 }
 
 const ChipButton: React.FC<{
   category: string,
   isActive: boolean,
   onClick: () => void,
-
 }> = ({ category, isActive, onClick }) => {
 
   const handleMouseMove = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -49,11 +50,13 @@ const ChipButton: React.FC<{
     </button>
   );
 };
+
 const FilterChips: React.FC<FilterChipsProps> = ({ 
   onSelectCategory, 
   activeCategory, 
   categories,
   isModalOpen,
+  specialTabs: _specialTabs = [],
 }) => {
   
   const allCategory = categories[0];
@@ -80,7 +83,6 @@ const FilterChips: React.FC<FilterChipsProps> = ({
           ))}
         </div>
       </div>
-
     </div>
   );
 };

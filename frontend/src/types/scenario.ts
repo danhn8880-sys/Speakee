@@ -10,6 +10,7 @@ export interface Scenario {
   user_role: string;
   extra_description: string;
   expected_result: string[];
+  is_done?: number; // 0 = chưa làm, 1 = đã làm
 }
 
 /**

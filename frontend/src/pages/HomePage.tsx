@@ -18,6 +18,20 @@ import LoadingScreen from '@/components/LoadingScreen';
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
 import { InfiniteScrollSentinel } from '@/components/InfiniteScrollSentinel';
 
+// Tab đặc biệt — semantic rõ ràng, không cần mapping sang type_id
+const TAB_DONE = 'Đã làm';
+const TAB_NOT_DONE = 'Chưa làm';
+const SPECIAL_TABS = [TAB_DONE, TAB_NOT_DONE];
+
+type QueryMode = 'system' | 'byType' | 'done' | 'notdone';
+
+function getQueryMode(activeCategory: string, selectedTypeId: number | null): QueryMode {
+  if (activeCategory === TAB_DONE) return 'done';
+  if (activeCategory === TAB_NOT_DONE) return 'notdone';
+  if (selectedTypeId) return 'byType';
+  return 'system';
+}
+
 export default function HomePage() {
   usePageTitle();
   const [activeCategory, setActiveCategory] = useState<string>('Tất cả');
@@ -29,28 +43,33 @@ export default function HomePage() {
   const { data: typesData, isLoading: isLoadingTypes } = useQuery({
     queryKey: ['scenarioTypes'],
     queryFn: scenarioApi.getTypes,
-    staleTime: 10 * 60 * 1000, // Cache for 10 minutes
+    staleTime: 10 * 60 * 1000,
   });
 
-  // Build categories from API data
+  // Build categories: "Tất cả" + types từ API + 2 tab đặc biệt ở cuối
   const categories = useMemo(() => {
-    if (!typesData?.data) return ['Tất cả'];
-    return ['Tất cả', ...typesData.data.map((type: ScenarioType) => type.type_name)];
+    if (!typesData?.data) return ['Tất cả', ...SPECIAL_TABS];
+    return [
+      'Tất cả',
+      ...typesData.data.map((type: ScenarioType) => type.type_name),
+      ...SPECIAL_TABS,
+    ];
   }, [typesData]);
 
-  // Get selected type ID
+  // selectedTypeId chỉ áp dụng cho tab type thường (không phải tab đặc biệt)
   const selectedTypeId = useMemo(() => {
-    if (activeCategory === 'Tất cả' || !typesData?.data) return null;
+    if (SPECIAL_TABS.includes(activeCategory) || activeCategory === 'Tất cả' || !typesData?.data) return null;
     const type = typesData.data.find((t: ScenarioType) => t.type_name === activeCategory);
     return type?.id || null;
   }, [activeCategory, typesData]);
+
+  const queryMode = getQueryMode(activeCategory, selectedTypeId);
 
   // Debounce search query
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchQuery);
     }, 500);
-
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
@@ -61,22 +80,15 @@ export default function HomePage() {
     hasNextPage,
     isFetchingNextPage,
   } = useInfiniteQuery({
-    queryKey: ['scenarios', selectedTypeId ? 'byType' : 'bySystem', selectedTypeId, debouncedSearch],
+    queryKey: ['scenarios', queryMode, selectedTypeId, debouncedSearch],
     queryFn: ({ pageParam = 1 }) => {
-      // If a specific type is selected, fetch by type (with search support if API supports it)
-      if (selectedTypeId) {
-        return scenarioApi.getByType(selectedTypeId, {
-          page: pageParam,
-          limit: 12,
-          search: debouncedSearch || undefined
-        });
+      const params = { page: pageParam, limit: 12, search: debouncedSearch || undefined };
+      switch (queryMode) {
+        case 'done':    return scenarioApi.getDone(params);
+        case 'notdone': return scenarioApi.getNotDone(params);
+        case 'byType':  return scenarioApi.getByType(selectedTypeId!, params);
+        default:        return scenarioApi.getBySystem(params);
       }
-      // Otherwise fetch all system scenarios with search
-      return scenarioApi.getBySystem({
-        page: pageParam,
-        limit: 12,
-        search: debouncedSearch || undefined
-      });
     },
     getNextPageParam: (lastPage, allPages) => {
       const hasMore = Array.isArray(lastPage.data) && lastPage.data.length === 12;
@@ -94,14 +106,9 @@ export default function HomePage() {
     );
   }, [data]);
 
-  // For now, show all scenarios (category filter can be added later)
-  const filteredScenarios = scenarios;
-
   // Setup infinite scroll
   const handleLoadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
-    }
+    if (hasNextPage && !isFetchingNextPage) fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const sentinelRef = useInfiniteScroll({
@@ -110,10 +117,19 @@ export default function HomePage() {
     onLoadMore: handleLoadMore,
   });
 
-  // Show loading state for types
   if (isLoadingTypes) {
     return <LoadingScreen />;
   }
+
+  const emptyTitle =
+    activeCategory === TAB_DONE     ? 'Chưa có kịch bản nào được hoàn thành' :
+    activeCategory === TAB_NOT_DONE ? 'Tuyệt vời! Bạn đã hoàn thành tất cả kịch bản' :
+                                      'Chưa có tình huống nào';
+
+  const emptyDesc =
+    activeCategory === TAB_DONE     ? 'Hãy bắt đầu luyện tập một kịch bản để xem kết quả ở đây.' :
+    activeCategory === TAB_NOT_DONE ? 'Tiếp tục giữ vững phong độ nhé!' :
+                                      `Hiện tại chưa có kịch bản nào cho mục "${activeCategory}".`;
 
   return (
     <div className="relative w-full">
@@ -134,6 +150,7 @@ export default function HomePage() {
           activeCategory={activeCategory}
           onSelectCategory={setActiveCategory}
           isModalOpen={!!viewingScenario}
+          specialTabs={SPECIAL_TABS}
         />
       </div>
 
@@ -141,10 +158,10 @@ export default function HomePage() {
         <div className="py-12">
           <LoadingScreen />
         </div>
-      ) : filteredScenarios.length > 0 ? (
+      ) : scenarios.length > 0 ? (
         <>
           <div className="grid items-stretch w-full grid-cols-2 -mt-3 md:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-7">
-            {filteredScenarios.map((scenario) => (
+            {scenarios.map((scenario) => (
               <ScenarioCard
                 key={scenario.id}
                 scenario={scenario}
@@ -164,15 +181,9 @@ export default function HomePage() {
                         bg-white/50 rounded-lg shadow-md
                         border border-dashed border-gray-300
                         min-h-[300px] w-full -mt-3">
-
           <ArchiveBoxXMarkIcon className="w-16 h-16 mb-4 text-gray-400" />
-
-          <h3 className="text-lg font-semibold text-gray-900">
-            Chưa có tình huống nào
-          </h3>
-          <p className="text-gray-600">
-            Hiện tại chưa có kịch bản nào cho mục "{activeCategory}".
-          </p>
+          <h3 className="text-lg font-semibold text-gray-900">{emptyTitle}</h3>
+          <p className="text-gray-600">{emptyDesc}</p>
         </div>
       )}
 
