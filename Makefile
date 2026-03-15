@@ -240,7 +240,6 @@ up-shared:
 # Development environment (shared + dev services)
 up-dev:
 	@echo "Starting DEV environment..."
-	docker compose -f docker-compose.yml up -d
 	docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build frontend-dev api-dev worker-dev
 	@echo "DEV environment started!"
 	@echo "  Frontend: http://localhost:${WEB_DEV_PORT:-3031}"
@@ -250,7 +249,6 @@ up-dev:
 # Production environment (shared + prod services)
 up-prod:
 	@echo "Starting PROD environment..."
-	docker compose -f docker-compose.yml up -d
 	docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 	@echo "PROD environment started!"
 	@echo "  Frontend: http://localhost:${WEB_PORT:-3030}"

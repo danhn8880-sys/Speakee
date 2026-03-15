@@ -189,7 +189,7 @@ services:
       dockerfile: ../docker/frontend/Dockerfile
       args:
         - VITE_PRODUCTION=true
-        - VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID:-}
+        - VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
         - API_BACKEND=api:8000
     image: speakee-web:latest
     container_name: speakee-web

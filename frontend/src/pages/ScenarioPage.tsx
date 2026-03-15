@@ -151,6 +151,7 @@ export default function ScenarioPage() {
         connectionState,
         messages,
         isRecording,
+        isAiSpeaking,
         error: websocketError,
         startRecording,
         stopRecording,
@@ -241,10 +242,10 @@ export default function ScenarioPage() {
 
     // Determine if AI is typing/speaking based on last message
     // AI is "typing" if last message is from AI and status is "processing"
-    const isAiTyping = messages.length > 0 &&
+    const isAiTyping = (messages.length > 0 &&
         messages[messages.length - 1]?.sender === 'ai' &&
         (messages[messages.length - 1]?.status === 'processing' ||
-            messages[messages.length - 1]?.status === 'streaming');
+            messages[messages.length - 1]?.status === 'streaming')) || isAiSpeaking;
 
     // Conversation has started (user clicked "Bắt đầu")
     const conversationStarted = isConversationStarting;

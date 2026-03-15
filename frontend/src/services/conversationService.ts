@@ -121,8 +121,8 @@ export class ConversationService {
         // Handle End Signal
         if (currentItem.type === 'end') {
             console.log('[ConversationService] Processing end signal');
-            if (this.handlers.onStreamingEnd && currentItem.totalBytes !== undefined) {
-                this.handlers.onStreamingEnd(currentItem.totalBytes);
+            if (this.handlers.onStreamingEnd) {
+                this.handlers.onStreamingEnd(currentItem.totalBytes ?? 0);
             }
             // Continue processing (should be empty, but just in case)
             this.processSentenceQueue();

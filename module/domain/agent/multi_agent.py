@@ -86,6 +86,9 @@ class MultiAgentOrchestrator:
             ):
                 full_response += token
                 yield {"type": "token", "content": token}
+            
+            # Mới: Signal để handler biết đã xong token stream, có thể flush buffer và làm TTS nốt câu cuối
+            yield {"type": "tokens_done"}
 
             Logger.debug(f"[Orchestrator] Full AI response: {full_response[:100]}...")
 

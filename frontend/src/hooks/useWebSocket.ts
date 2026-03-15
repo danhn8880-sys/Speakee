@@ -17,6 +17,7 @@ interface UseWebSocketReturn {
     connectionState: 'idle' | 'connecting' | 'connected' | 'disconnected' | 'failed';
     messages: Message[];
     isRecording: boolean;
+    isAiSpeaking: boolean;
     error: string | null;
     startRecording: () => Promise<void>;
     stopRecording: () => void;
@@ -40,6 +41,7 @@ export function useWebSocket({
     const [connectionState, setConnectionState] = useState<'idle' | 'connecting' | 'connected' | 'disconnected' | 'failed'>('idle');
     const [messages, setMessages] = useState<Message[]>([]);
     const [isRecording, setIsRecording] = useState(false);
+    const [isAiSpeaking, setIsAiSpeaking] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [scenarioData, setScenarioData] = useState<ScenarioData | null>(null);
     const [completedTasks, setCompletedTasks] = useState<string[]>([]);
@@ -201,6 +203,7 @@ export function useWebSocket({
                         sender: "ai",
                         status: "sent",
                     }]);
+                    setIsAiSpeaking(false);
                 },
                 onSuggestion: (content: string, timestamp: string) => {
                     console.log("[useWebSocket] Received suggestion:", content);
@@ -229,6 +232,7 @@ export function useWebSocket({
                 // Mới: xử lý streaming từng câu (text hiển thị dạng stream)
                 onStreamingStart: (_totalSentences: number) => {
                     console.log("[useWebSocket] Streaming started");
+                    setIsAiSpeaking(true);
                     // Increment batch counter to ensure unique IDs for each streaming session
                     streamingBatchRef.current += 1;
                     currentAiMessageRef.current = "";
@@ -291,6 +295,7 @@ export function useWebSocket({
                 },
                 onStreamingEnd: (totalBytes: number) => {
                     console.log("[useWebSocket] Streaming ended, total bytes:", totalBytes);
+                    setIsAiSpeaking(false);
                 },
                 onAudioStart: (format: string, sampleRate: number, size: number) => {
                     console.log("[useWebSocket] Audio start:", format, sampleRate, size);
@@ -308,6 +313,7 @@ export function useWebSocket({
                     console.error("[useWebSocket] Error:", errorMsg);
                     setError(errorMsg);
                     setConnectionState("failed");
+                    setIsAiSpeaking(false);
                 },
                 onTaskCompleted: (newlyCompleted: string[], allCompleted: string[], _totalTasks: number, _explanation?: string) => {
                     console.log("[useWebSocket] Task completed:", newlyCompleted);
@@ -541,6 +547,7 @@ export function useWebSocket({
         connectionState,
         messages,
         isRecording,
+        isAiSpeaking,
         error,
         startRecording,
         stopRecording,

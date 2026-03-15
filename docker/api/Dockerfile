@@ -43,6 +43,7 @@ COPY module ./module
 COPY settings.py ./
 COPY alembic.ini ./
 COPY static ./static
+COPY templates ./templates
 
 # Set environment variables
 ENV PATH="/app/.venv/bin:$PATH" \
@@ -55,6 +56,17 @@ EXPOSE 8000
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+
+# Create a non-root user for security and to match host permissions
+# Use UID 1000 which is common for the first user on Linux hosts
+RUN groupadd -g 1000 appgroup && \
+    useradd -u 1000 -g appgroup -m -s /bin/bash appuser
+
+# Create logs directory and set ownership
+RUN mkdir -p /app/logs && chown -R appuser:appgroup /app/logs
+
+# Switch to non-root user
+USER appuser
 
 # Run the application with Gunicorn (multi-worker support)
 # Workers = 2 * CPU cores + 1 (recommended), adjust via WORKERS env variable
