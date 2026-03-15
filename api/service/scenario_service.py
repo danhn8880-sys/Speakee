@@ -284,6 +284,64 @@ def get_system_scenarios(
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")
 
 
+def get_done_scenarios(
+    auth_id: int, offset: int = 1, limit: int = 10, search: Optional[str] = None
+):
+    """Get scenarios the user has practiced at least once."""
+    try:
+        user_id = user_repository.get_user_id_by_auth_id(auth_id)
+        if not user_id:
+            return MessageResponse(
+                status_code=404, is_successful=False, data="User not found"
+            )
+
+        skip = (offset - 1) * limit
+        data = scenario_repository.get_done_scenarios(user_id, skip, limit, search)
+        if not data:
+            return MessageResponse(
+                status_code=404, is_successful=False, data="Not found any scenarios"
+            )
+        paginated_data = _format_paginated_data(data, offset, limit, user_id)
+        metadata = {
+            "has_more": paginated_data.get("has_more", False),
+            "current_page": paginated_data.get("current_page", 1),
+        }
+        return MessageResponse(
+            status_code=200, is_successful=True, data=paginated_data.get("items"), metadata=metadata
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal error: {e}")
+
+
+def get_notdone_scenarios(
+    auth_id: int, offset: int = 1, limit: int = 10, search: Optional[str] = None
+):
+    """Get system scenarios the user has NOT practiced yet."""
+    try:
+        user_id = user_repository.get_user_id_by_auth_id(auth_id)
+        if not user_id:
+            return MessageResponse(
+                status_code=404, is_successful=False, data="User not found"
+            )
+
+        skip = (offset - 1) * limit
+        data = scenario_repository.get_not_practiced_scenarios(user_id, skip, limit, search)
+        if not data:
+            return MessageResponse(
+                status_code=404, is_successful=False, data="Not found any scenarios"
+            )
+        paginated_data = _format_paginated_data(data, offset, limit, user_id)
+        metadata = {
+            "has_more": paginated_data.get("has_more", False),
+            "current_page": paginated_data.get("current_page", 1),
+        }
+        return MessageResponse(
+            status_code=200, is_successful=True, data=paginated_data.get("items"), metadata=metadata
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Internal error: {e}")
+
+
 def get_scenarios_by_type(
     type_id: int, auth_id: int, offset: int = 1, limit: int = 10, search: Optional[str] = None
 ):
@@ -295,24 +353,18 @@ def get_scenarios_by_type(
             )
 
         skip = (offset - 1) * limit
-        if type_id == 1:
-            data = scenario_repository.get_done_scenarios(user_id, skip, limit, search)
-        elif type_id == 2:
-            data = scenario_repository.get_not_practiced_scenarios(user_id, skip, limit, search)
-        else:
-            data = scenario_repository.get_scenarios_by_type(type_id, skip, limit, search)
+        data = scenario_repository.get_scenarios_by_type(type_id, skip, limit, search)
         if not data:
             return MessageResponse(
                 status_code=404, is_successful=False, data="Not found any scenarios"
             )
         paginated_data = _format_paginated_data(data, offset, limit, user_id)
-        data = paginated_data.get("items")
-        metadata = {}
-        metadata["has_more"] = paginated_data.get("has_more", False)
-        metadata["current_page"] = paginated_data.get("current_page", 1)
-
+        metadata = {
+            "has_more": paginated_data.get("has_more", False),
+            "current_page": paginated_data.get("current_page", 1),
+        }
         return MessageResponse(
-            status_code=200, is_successful=True, data=data, metadata=metadata
+            status_code=200, is_successful=True, data=paginated_data.get("items"), metadata=metadata
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Internal error: {e}")

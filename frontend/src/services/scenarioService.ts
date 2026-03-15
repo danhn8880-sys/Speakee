@@ -96,6 +96,31 @@ export const scenarioApi = {
       params: {
         offset: params?.page || 1,
         limit: params?.limit || 12,
+        search: params?.search || undefined,
+      },
+    });
+    return res.data;
+  },
+
+  // Get scenarios the user has practiced (Đã làm)
+  getDone: async (params?: PaginationParams) => {
+    const res = await axiosClient.get<ApiResponse<Scenario[]>>('/scenario/done', {
+      params: {
+        offset: params?.page || 1,
+        limit: params?.limit || 12,
+        search: params?.search || undefined,
+      },
+    });
+    return res.data;
+  },
+
+  // Get system scenarios the user has NOT practiced (Chưa làm)
+  getNotDone: async (params?: PaginationParams) => {
+    const res = await axiosClient.get<ApiResponse<Scenario[]>>('/scenario/notdone', {
+      params: {
+        offset: params?.page || 1,
+        limit: params?.limit || 12,
+        search: params?.search || undefined,
       },
     });
     return res.data;

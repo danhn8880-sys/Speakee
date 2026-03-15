@@ -111,6 +111,7 @@ def get_done_scenarios(user_id: int, skip: int = 0, limit: int = 10, search: str
         db.session.query(Scenario)
         .join(Session, Scenario.id == Session.scenario_id)
         .filter(Session.user_id == user_id)
+        .filter(Scenario.user_id == 1)
     )
 
     if search:

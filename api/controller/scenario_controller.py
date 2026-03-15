@@ -65,6 +65,22 @@ def get_all_types():
     return scenario_service.get_all_scenario_types()
 
 
+@router.get("/done", response_model=MessageResponse)
+def get_done_scenarios(
+    request: Request, offset: int = 1, limit: int = 10, search: Optional[str] = None
+):
+    """Get scenarios that the user has practiced at least once."""
+    return scenario_service.get_done_scenarios(auth_id=request.state.auth_id, offset=offset, limit=limit, search=search)
+
+
+@router.get("/notdone", response_model=MessageResponse)
+def get_notdone_scenarios(
+    request: Request, offset: int = 1, limit: int = 10, search: Optional[str] = None
+):
+    """Get system scenarios that the user has NOT practiced yet."""
+    return scenario_service.get_notdone_scenarios(auth_id=request.state.auth_id, offset=offset, limit=limit, search=search)
+
+
 @router.get("/{id}", response_model=MessageResponse)
 def get_scenario(id: int, request: Request):
     return scenario_service.get_scenario(id, request.state.auth_id)
