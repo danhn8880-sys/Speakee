@@ -288,63 +288,78 @@ class ConversationHandler:
             {"type": "ai_streaming_start", "timestamp": datetime.now().isoformat()}
         )
 
-        # Producer: stream tokens từ multi-agent
-        async for event in self.multi_agent.process_streaming(
-            user_message=user_message,
-            scenario_title=self.scenario_title,
-            ai_role=self.ai_role,
-            user_role=self.user_role,
-            extra_info=self.extra_info,
-            expected_result=self.expected_result,
-            completed_tasks=self._completed_tasks,
-            conversation_history=self.conversation_history,
-            is_opening=is_opening,
-        ):
-            event_type = event.get("type")
+        async def producer():
+            async for event in self.multi_agent.process_streaming(
+                user_message=user_message,
+                scenario_title=self.scenario_title,
+                ai_role=self.ai_role,
+                user_role=self.user_role,
+                extra_info=self.extra_info,
+                expected_result=self.expected_result,
+                completed_tasks=self._completed_tasks,
+                conversation_history=self.conversation_history,
+                is_opening=is_opening,
+            ):
+                event_type = event.get("type")
 
-            if event_type == "not_relevant":
-                # Handle not relevant case
-                data = event.get("data", {})
-                await self.websocket_handler.websocket.send_json(
-                    {
-                        "type": "not_relevant",
-                        "message": data.get("message", ""),
-                        "explanation": data.get("explanation", ""),
-                        "guidance": data.get("guidance", ""),
-                        "timestamp": datetime.now().isoformat(),
-                    }
-                )
-                done_producing.set()
-                break
-
-            elif event_type == "token":
-                token = event.get("content", "")
-                full_response[0] += token
-                sentence = sentence_buffer.add(token)
-                if sentence:
-                    await sentence_queue.put((sentence_index[0], sentence))
-                    Logger.info(
-                        f"Queued sentence {sentence_index[0]}: {sentence[:30]}..."
+                if event_type == "not_relevant":
+                    # Handle not relevant case
+                    data = event.get("data", {})
+                    await self.websocket_handler.websocket.send_json(
+                        {
+                            "type": "not_relevant",
+                            "message": data.get("message", ""),
+                            "explanation": data.get("explanation", ""),
+                            "guidance": data.get("guidance", ""),
+                            "timestamp": datetime.now().isoformat(),
+                        }
                     )
-                    sentence_index[0] += 1
+                    done_producing.set()
+                    break
 
-            elif event_type == "suggestion":
-                suggestion_holder[0] = event.get("content", "")
-                Logger.debug(f"Suggestion: {suggestion_holder}")
+                elif event_type == "token":
+                    token = event.get("content", "")
+                    full_response[0] += token
+                    sentence = sentence_buffer.add(token)
+                    if sentence:
+                        await sentence_queue.put((sentence_index[0], sentence))
+                        Logger.info(
+                            f"Queued sentence {sentence_index[0]}: {sentence[:30]}..."
+                        )
+                        sentence_index[0] += 1
+                
+                elif event_type == "tokens_done":
+                    # Tokens stream finished, flush remaining buffer immediately
+                    remaining = sentence_buffer.flush()
+                    if remaining:
+                        await sentence_queue.put((sentence_index[0], remaining))
+                        Logger.info(
+                            f"Queued final sentence early on tokens_done {sentence_index[0]}: {remaining[:30]}..."
+                        )
+                        sentence_index[0] += 1
+                    
+                    # Signal that all sentence producing is done!
+                    # This allows TTS workers and sender to finish while suggestion is being generated
+                    done_producing.set()
 
-            elif event_type == "done":
-                # Flush remaining buffer
-                remaining = sentence_buffer.flush()
-                if remaining:
-                    await sentence_queue.put((sentence_index[0], remaining))
-                    Logger.info(
-                        f"Queued final sentence {sentence_index[0]}: {remaining[:30]}..."
-                    )
-                    sentence_index[0] += 1
-                done_producing.set()
+                elif event_type == "suggestion":
+                    suggestion_holder[0] = event.get("content", "")
+                    Logger.debug(f"Suggestion: {suggestion_holder}")
 
-        # Wait for all TTS workers and sender to complete
-        await asyncio.gather(*workers, sender_task)
+                elif event_type == "done":
+                    # Final safety flush
+                    remaining = sentence_buffer.flush()
+                    if remaining:
+                        await sentence_queue.put((sentence_index[0], remaining))
+                        sentence_index[0] += 1
+                    
+                    # Ensure it's set if not already
+                    done_producing.set()
+
+        producer_task = asyncio.create_task(producer())
+
+        # Wait for all TTS workers, sender, and producer to complete
+        await asyncio.gather(producer_task, *workers, sender_task)
 
         # Update conversation history with AI message
         if full_response[0]:

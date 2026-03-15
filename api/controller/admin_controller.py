@@ -1,16 +1,14 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from settings import settings
 from api.service import admin_service
 import os
 
 router = APIRouter(tags=["Admin"])
 
-# Setup templates directory
-# Assuming the script is in api/controller/admin_controller.py
-# templates should be in the root directory
-current_dir = os.path.dirname(os.path.abspath(__file__))
-templates_path = os.path.join(current_dir, "../../templates")
+# Setup templates directory using settings.BASE_DIR
+templates_path = os.path.join(settings.BASE_DIR, "templates")
 templates = Jinja2Templates(directory=templates_path)
 
 @router.get("", response_class=HTMLResponse)

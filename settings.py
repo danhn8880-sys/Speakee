@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     """Cấu hình Server"""
 
     ENVIRONMENT: Literal["development", "production"] = "development"
+    BASE_DIR: str = BASE_DIR
 
     TRITON_HTTP_URL: str
     TRITON_GRPC_URL: str
