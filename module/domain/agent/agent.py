@@ -1,8 +1,58 @@
 from typing import Any, AsyncIterator, Dict, List, Optional, Union, Type
+import re
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, SystemMessage, ToolMessage
 from pydantic import BaseModel
 from settings import settings
+
+
+def filter_thinking_text(text: str) -> str:
+    return re.sub(r'<think>.*?</think>', '', text, flags=re.DOTALL | re.IGNORECASE).strip()
+
+
+async def filter_thinking_stream(stream: AsyncIterator[str]) -> AsyncIterator[str]:
+    buffer = ""
+    in_thinking = False
+    async for chunk in stream:
+        buffer += chunk
+        while True:
+            if not in_thinking:
+                idx = buffer.find("<think>")
+                if idx != -1:
+                    if idx > 0:
+                        yield buffer[:idx]
+                    buffer = buffer[idx + 7:]
+                    in_thinking = True
+                else:
+                    prefix_match = False
+                    for i in range(1, 7):
+                        if buffer.endswith("<think>"[:i]):
+                            yield buffer[:-i]
+                            buffer = buffer[-i:]
+                            prefix_match = True
+                            break
+                    if not prefix_match:
+                        yield buffer
+                        buffer = ""
+                    break
+            else:
+                idx = buffer.find("</think>")
+                if idx != -1:
+                    buffer = buffer[idx + 8:]
+                    in_thinking = False
+                else:
+                    prefix_match = False
+                    for i in range(1, 8):
+                        if buffer.endswith("</think>"[:i]):
+                            buffer = buffer[-i:]
+                            prefix_match = True
+                            break
+                    if not prefix_match:
+                        buffer = ""
+                    break
+    if not in_thinking and buffer:
+        yield buffer
+
 
 
 class Agent:
@@ -12,7 +62,7 @@ class Agent:
         base_url: str = None,
         api_key: str = None,
         temperature: float = 0,
-        max_completion_tokens: int = 7000,
+        max_completion_tokens: Optional[int] = None,
         default_headers: Optional[Dict[str, str]] = None,
         timeout: Optional[int] = 300,
     ) -> None:
@@ -59,8 +109,12 @@ class Agent:
         max_tool_rounds: int = 3,
     ) -> Any:
         messages: List[Any] = []
+        # Injected instructions to disable reasoning/thinking process
+        no_reasoning_inst = "\nIMPORTANT: Do not output any thinking process, reasoning steps, or thoughts. Do not use <think> tags. Answer directly."
         if system_prompt:
-            messages.append(SystemMessage(content=system_prompt))
+            messages.append(SystemMessage(content=system_prompt + no_reasoning_inst))
+        else:
+            messages.append(SystemMessage(content=no_reasoning_inst.strip()))
         messages.append(HumanMessage(content=self._build_content(user_prompt)))
 
         # Không apply schema trong pha tool
@@ -72,6 +126,11 @@ class Agent:
         if not tools:
             final_llm = self._bind_response_schema(llm, response_schema)
             resp = await final_llm.ainvoke(messages)
+            if not response_schema:
+                if hasattr(resp, "content") and isinstance(resp.content, str):
+                    resp.content = filter_thinking_text(resp.content)
+                elif isinstance(resp, str):
+                    resp = filter_thinking_text(resp)
             return resp if response_schema else getattr(resp, "content", resp)
 
         # Có tools: loop thực thi tool -> gửi ToolMessage -> lặp đến khi hết tool_calls
@@ -124,6 +183,11 @@ class Agent:
         final_llm = self._bind_response_schema(self.model, response_schema)
         final_llm = final_llm.bind(tool_choice="none")
         final = await final_llm.ainvoke(history)
+        if not response_schema:
+            if hasattr(final, "content") and isinstance(final.content, str):
+                final.content = filter_thinking_text(final.content)
+            elif isinstance(final, str):
+                final = filter_thinking_text(final)
         return final if response_schema else getattr(final, "content", final)
 
     async def astream_generate(
@@ -145,14 +209,26 @@ class Agent:
             Tokens as strings
         """
         messages: List[Any] = []
+        # Injected instructions to disable reasoning/thinking process
+        no_reasoning_inst = "\nIMPORTANT: Do not output any thinking process, reasoning steps, or thoughts. Do not use <think> tags. Answer directly."
         if system_prompt:
-            messages.append(SystemMessage(content=system_prompt))
+            messages.append(SystemMessage(content=system_prompt + no_reasoning_inst))
+        else:
+            messages.append(SystemMessage(content=no_reasoning_inst.strip()))
         messages.append(HumanMessage(content=self._build_content(user_prompt)))
 
-        async for chunk in self.model.astream(messages):
-            content = getattr(chunk, "content", None)
-            if content:
-                yield content
+        async def raw_stream():
+            async for chunk in self.model.astream(messages):
+                content = getattr(chunk, "content", None)
+                if content:
+                    yield content
+
+        async def filter_thinking_gen():
+            async for chunk in filter_thinking_stream(raw_stream()):
+                yield chunk
+
+        async for chunk in filter_thinking_gen():
+            yield chunk
 
 
 import datetime

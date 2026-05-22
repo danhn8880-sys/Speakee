@@ -36,7 +36,7 @@ class DevelopmentAnalyzer:
     """
 
     def __init__(self):
-        self.llm_client = Agent(temperature=0.2, max_completion_tokens=2000)
+        self.llm_client = Agent(temperature=0.2)
 
     async def analyze(
         self,

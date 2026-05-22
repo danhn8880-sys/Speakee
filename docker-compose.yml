@@ -179,6 +179,8 @@ services:
       - redis
       - minio
     restart: unless-stopped
+    healthcheck:
+      disable: true
 
   # =============================================
   # Frontend Service
